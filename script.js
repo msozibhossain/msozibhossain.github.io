@@ -54,29 +54,6 @@ async function setLastUpdated() {
 }
 setLastUpdated();
 
-async function autoLinkCvPdf() {
-  const cvLinks = document.querySelectorAll("[data-cv-link]");
-  if (!cvLinks.length) return;
-
-  const candidatePaths = ["cv.pdf", "cv/main.pdf", "cv/cv.pdf"];
-
-  for (const path of candidatePaths) {
-    try {
-      const response = await fetch(path, { method: "HEAD" });
-      if (!response.ok) continue;
-      cvLinks.forEach((link) => {
-        link.href = path;
-        link.setAttribute("target", "_blank");
-        link.setAttribute("rel", "noopener");
-      });
-      return;
-    } catch (error) {
-      console.warn(`Could not validate PDF path: ${path}`, error);
-    }
-  }
-}
-autoLinkCvPdf();
-
 const navToggle = document.querySelector(".nav-toggle");
 const navLinks = document.querySelector(".nav-links");
 if (navToggle && navLinks) {

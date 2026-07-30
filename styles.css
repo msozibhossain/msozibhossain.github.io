@@ -205,6 +205,11 @@ h2 {
   border-bottom: 1px solid var(--border);
 }
 
+.section-title i {
+  margin-right: 0.45rem;
+  color: var(--primary);
+}
+
 .section-about {
   max-width: 1080px;
   margin-left: auto;
@@ -236,6 +241,23 @@ h2 {
   margin-left: auto;
   margin-right: auto;
   text-align-last: left;
+}
+
+.pdf-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pdf-link i {
+  color: #dc2626;
+}
+
+.pdf-icon {
+  display: inline-grid;
+  place-items: center;
+  margin-right: 0.35rem;
+  color: #dc2626;
 }
 
 .cards {
