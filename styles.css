@@ -203,10 +203,13 @@ h2 {
   margin-bottom: 0.8rem;
   padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
 }
 
 .section-title i {
-  margin-right: 0.45rem;
   color: var(--primary);
 }
 
@@ -249,15 +252,12 @@ h2 {
   gap: 0.45rem;
 }
 
-.pdf-link i {
-  color: #dc2626;
-}
-
 .pdf-icon {
-  display: inline-grid;
-  place-items: center;
-  margin-right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  margin-right: 0.55rem;
   color: #dc2626;
+  flex: 0 0 auto;
 }
 
 .cards {
@@ -276,6 +276,10 @@ h2 {
 .card h3 {
   font-size: 1rem;
   margin-bottom: 0.35rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .timeline {
@@ -289,6 +293,20 @@ h2 {
   border-radius: 12px;
   padding: 1rem;
   background: #fff;
+}
+
+.timeline-item h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.list-item h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
 }
 
 .meta {
