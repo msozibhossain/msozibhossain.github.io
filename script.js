@@ -58,7 +58,7 @@ async function autoLinkCvPdf() {
   const cvLinks = document.querySelectorAll("[data-cv-link]");
   if (!cvLinks.length) return;
 
-  const candidatePaths = ["cv/main.pdf", "cv/cv.pdf", "cv.pdf"];
+  const candidatePaths = ["cv.pdf", "cv/main.pdf", "cv/cv.pdf"];
 
   for (const path of candidatePaths) {
     try {
