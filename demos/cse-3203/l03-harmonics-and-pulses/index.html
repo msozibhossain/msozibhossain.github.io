@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Harmonics and pulses</title><style>*{box-sizing:border-box}body{margin:0;background:#f6f7f9;color:#14233f;font:18px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+h1{font-size:23px;margin:0 0 10px}.row{display:flex;gap:10px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.sp{flex:1}
+button{font:600 17px system-ui;padding:8px 15px;border:2px solid #14233f;border-radius:9px;background:#fff;color:#14233f;cursor:pointer}button.on{background:#14233f;color:#fff}
+input[type=range]{accent-color:#14233f;height:28px;width:190px}label{font-weight:600}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px}
+.card{background:#fff;border:1px solid #ccd3de;border-radius:10px;padding:10px 14px}b,.n{font-variant-numeric:tabular-nums}canvas,svg{display:block;background:#fff;border:1px solid #ccd3de;border-radius:10px}.bad{color:#b3261e}.ok{color:#1c7044}
+
+#i{font-size:19px;margin-top:10px;min-height:58px}input[type=range]{width:230px}</style></head><body>
+<div class="row"><button data-m="s">Series: a periodic wave</button><button data-m="p">Transform: one pulse</button><span class="sp"></span><span id="sh"></span></div>
+<div class="row" id="c" style="min-height:40px"></div>
+<canvas id="a" width="924" height="264"></canvas><canvas id="b" width="924" height="236" style="margin-top:10px"></canvas><div class="card" id="i"></div>
+<script>/*LOGIC*/
+// amplitude b of sin(2 pi n t) for a wave of amplitude 1 and period 1; its exact shape; its mean power
+const COEF = {square: n => n % 2 ? 4 / (n * Math.PI) : 0, sawtooth: n => (n % 2 ? 2 : -2) / (n * Math.PI), triangle: n => n % 2 ? (n % 4 === 1 ? 8 : -8) / (n * n * Math.PI * Math.PI) : 0};
+const WAVE = {square: t => (t = ((t % 1) + 1) % 1, t < .5 ? 1 : -1), sawtooth: t => (t = ((t + .5) % 1 + 1) % 1, 2 * t - 1), triangle: t => (t = ((t + .25) % 1 + 1) % 1, 1 - 4 * Math.abs(t - .5))};
+const POWER = {square: 1, sawtooth: 1 / 3, triangle: 1 / 3};
+const partial = (w, N, t) => { let s = 0; for (let n = 1; n <= N; n++) s += COEF[w](n) * Math.sin(2 * Math.PI * n * t); return s; };
+const share = (w, N) => { let s = 0; for (let n = 1; n <= N; n++) s += COEF[w](n) ** 2 / 2; return s / POWER[w]; };
+// one pulse of height 1 and total width T (ms), in the middle of its delay d: s(t) and |S(f)| in mV/Hz, f in kHz
+const sinc = x => Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x);
+const PULSE = {rectangle: (t, T) => Math.abs(t) <= T / 2 ? 1 : 0, triangle: (t, T) => Math.max(0, 1 - 2 * Math.abs(t) / T)};
+const SPEC = {rectangle: (f, T) => T * sinc(f * T), triangle: (f, T) => T / 2 * sinc(f * T / 2) ** 2}, ZERO = {rectangle: T => 1 / T, triangle: T => 2 / T};
+/*END*/
+const $ = i => document.getElementById(i); let m = 's', w = 'square', q = 'rectangle', N = 5, T = 1, d = 0;
+function axis(g, x0, x1, y, step, f, unit) { g.strokeStyle = '#8b97a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.fillStyle = '#5a6b86'; g.font = '15px system-ui'; for (const [x, t] of step) g.fillText(t, f(x) - 4 * String(t).length, y + 22); g.fillText(unit, x1 - 8, y - 8); }
+function line(g, pts, c, lw, dash = []) { g.strokeStyle = c; g.lineWidth = lw; g.setLineDash(dash); g.beginPath(); pts.forEach(p => g.lineTo(...p)); g.stroke(); g.setLineDash([]); }
+function draw() { document.querySelectorAll('[data-m]').forEach(b => b.className = b.dataset.m === m ? 'on' : ''); document.querySelectorAll('[data-w]').forEach(b => b.className = b.dataset.w === (m === 's' ? w : q) ? 'on' : '');
+  const a = $('a').getContext('2d'), b = $('b').getContext('2d'); a.clearRect(0, 0, 924, 264); b.clearRect(0, 0, 924, 236);
+  if (m === 's') { $('nv').textContent = N; const X = t => 50 + 410 * t, Y = v => 132 - 88 * v; axis(a, 50, 870, 132, [], X, ''); a.fillText('0', 46, 257); a.fillText('T', X(1) - 5, 257); a.fillText('2T', X(2) - 9, 257); const P = f => Array.from({length: 821}, (_, i) => [50 + i, Y(f(i / 410))]);
+    line(a, P(t => WAVE[w](t + 1e-9)), '#c9a35a', 3, [8, 6]); line(a, P(t => partial(w, N, t)), '#14233f', 4); const F = n => 50 + 32 * n; axis(b, 50, 880, 200, [1, 5, 10, 15, 20, 25].map(n => [n, n + 'f']), F, 'f');
+    for (let n = 1; n <= 25; n++) { const c = Math.abs(COEF[w](n)); if (c) { b.fillStyle = n <= N ? '#14233f' : '#d3d9e2'; b.fillRect(F(n) - 5, 200 - 135 * c, 10, 135 * c); } } b.fillStyle = '#14233f'; b.font = '600 15px system-ui'; b.fillText('Amplitudes of the harmonics (dark: used)', 560, 24); a.font = '600 15px system-ui'; a.fillText('dashed: the exact wave', 700, 20);
+    const z = Math.abs(COEF[w](N)); $('i').innerHTML = `Harmonics up to <b>${N}f</b> carry <b>${(100 * share(w, N)).toFixed(1)} %</b> of the power. Harmonic ${N} has the amplitude <b>${z.toFixed(3)}</b>.<br>${w === 'triangle' ? 'No jumps: the amplitudes fall as 1/n², so a few are enough.' : 'Jumps: the amplitudes fall only as 1/n, and the sum shoots over at every jump.'}`; }
+  else { $('tv').textContent = T.toFixed(1) + ' ms'; $('dv').textContent = d.toFixed(1) + ' ms'; const X = t => 462 + 100 * t, Y = v => 220 - 180 * v; axis(a, 50, 880, 220, [-4, -3, -2, -1, 0, 1, 2, 3, 4].map(t => [t, String(t).replace('-', '−')]), X, 'ms'); line(a, Array.from({length: 1661}, (_, i) => [50 + i / 2, Y(PULSE[q]((50 + i / 2 - 462) / 100 - d, T))]), '#14233f', 4);
+    const F = f => 50 + 160 * f, z = ZERO[q](T), V = v => 200 - 58 * v; axis(b, 50, 880, 200, [0, 1, 2, 3, 4, 5].map(f => [f, f]), F, 'kHz'); line(b, Array.from({length: 1661}, (_, i) => [50 + i / 2, V(Math.abs(SPEC[q](i / 320, T)))]), '#14233f', 4);
+    if (z <= 5.1) { line(b, [[F(z), 200], [F(z), 60]], '#b3261e', 2, [6, 5]); b.fillStyle = '#b3261e'; b.font = '600 16px system-ui'; b.fillText('first zero', F(z) + 6, 74); } b.fillStyle = '#14233f'; b.font = '600 15px system-ui'; b.fillText('|S(f)| in mV/Hz, for a pulse of 1 V', 620, 24);
+    $('i').innerHTML = `Value at f = 0, the area: <b>${SPEC[q](0, T).toFixed(2)} mV/Hz</b>. First zero: <b>${z.toFixed(2)} kHz</b>. Width × first zero = <b>${(T * z).toFixed(0)}</b>, always.<br>The delay moves the pulse, but |S(f)| does not change: only the phase does.`; } }
+function build() { const L = m === 's' ? ['square', 'sawtooth', 'triangle'] : ['rectangle', 'triangle']; $('sh').innerHTML = L.map(x => `<button data-w="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join(' '); $('c').innerHTML = m === 's' ? '<label>Harmonics used: <b id="nv"></b></label><input type="range" id="n" min="1" max="25">' : '<label>Width <b id="tv"></b></label><input type="range" id="t" min="0.2" max="3" step="0.1"><span class="sp"></span><label>Delay <b id="dv"></b></label><input type="range" id="d" min="-2" max="2" step="0.1">';
+  document.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { if (m === 's') w = b.dataset.w; else q = b.dataset.w; draw(); }); if (m === 's') { $('n').value = N; $('n').oninput = e => { N = +e.target.value; draw(); }; } else { $('t').value = T; $('d').value = d; $('t').oninput = e => { T = +e.target.value; draw(); }; $('d').oninput = e => { d = +e.target.value; draw(); }; } draw(); }
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { m = b.dataset.m; build(); }); build();
+</script></body></html>

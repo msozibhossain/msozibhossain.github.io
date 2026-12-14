@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The pumping game</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f9;color:#222a3a;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:16px 18px}
+.b{background:#fff;border:1px solid #d6d9e2;border-radius:10px;padding:12px 14px;margin-bottom:12px}.r{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+button{font:600 16px system-ui;padding:8px 13px;border:2px solid #2d3a5c;border-radius:8px;background:#fff;color:#2d3a5c;cursor:pointer}button.k{background:#2d3a5c;color:#fff}
+select{font:600 17px system-ui;padding:7px 8px;border:2px solid #9aa3b8;border-radius:8px;background:#fff;color:#222a3a}
+.c{display:inline-flex;align-items:center;justify-content:center;height:44px;font:700 21px ui-monospace,Menlo,monospace;border:1px solid #8a93a6;margin-left:-1px}
+.u,.y{background:#fff}.v,.x{background:#f3c766}.w{background:#dbe4f5}.part{font:italic 700 19px Georgia,serif;text-align:center}
+input[type=range]{accent-color:#2d3a5c;width:230px}label{display:grid;grid-template-columns:90px 240px 40px;align-items:center;gap:6px}
+.ok{color:#1d7a46;font-weight:700}.no{color:#b3261e;font-weight:700}.m{font-family:ui-monospace,Menlo,monospace;font-weight:600;letter-spacing:.5px}sup{font-size:70%}td{padding:4px 12px 4px 0}
+</style></head><body>
+<div class="b r"><span>Language</span><select id="L"></select><span>n</span><select id="n"><option>3</option><option selected>4</option><option>5</option></select><button id="all" class="k">Try all cuts</button><button id="one">Show a survivor</button></div>
+<div class="b"><div id="t" style="text-align:center"></div></div>
+<div class="r" style="align-items:stretch;gap:12px;flex-wrap:nowrap"><div class="b" style="width:440px"><b>The adversary cuts</b><div id="s" style="margin-top:8px;display:grid;gap:9px"></div><div id="cond" style="margin-top:12px"></div></div>
+<div class="b" style="flex:1"><b>We pump</b><table id="p" style="border-spacing:0;margin-top:6px"></table><div id="verdict" style="margin-top:10px"></div></div></div>
+<div class="b" id="a" style="min-height:128px"></div><script>
+/*LOGIC*/
+const rep = (c, n) => c.repeat(n), isEq = (w, cs) => { const k = w.length / cs.length; return k >= 1 && Number.isInteger(k) && w === [...cs].map(c => rep(c, k)).join(''); };
+const ww = w => w.length % 2 === 0 && w.slice(0, w.length / 2) === w.slice(w.length / 2), sq = w => w.length > 0 && Number.isInteger(Math.sqrt(w.length));
+const four = (w, f) => { const m = /^(a*)(b*)(c*)(d*)$/.exec(w); return !!m && f(...m.slice(1).map(x => x.length)); };
+const LANGS = [
+  {h: '0<sup>n</sup>1<sup>n</sup>2<sup>n</sup>', t: '0ⁿ1ⁿ2ⁿ', z: n => rep('0', n) + rep('1', n) + rep('2', n), in: w => isEq(w, '012'), cf: false},
+  {t: '0ⁿ1ⁿ', z: n => rep('0', n) + rep('1', n), in: w => isEq(w, '01'), cf: true},
+  {t: 'ww, with z = 0ⁿ1ⁿ0ⁿ1ⁿ', z: n => rep(rep('0', n) + rep('1', n), 2), in: ww, cf: false},
+  {t: 'ww, with z = 0ⁿ1 0ⁿ1 (a bad choice)', z: n => rep(rep('0', n) + '1', 2), in: ww, cf: false, bad: true},
+  {t: 'aⁱbʲcⁱdʲ (crossing)', z: n => [...'abcd'].map(c => rep(c, n)).join(''), in: w => four(w, (i, j, k, l) => i === k && j === l && i > 0 && j > 0), cf: false},
+  {t: 'aⁱbʲcʲdⁱ (nested)', z: n => [...'abcd'].map(c => rep(c, n)).join(''), in: w => four(w, (i, j, k, l) => i === l && j === k && i > 0 && j > 0), cf: true},
+  {t: 'palindromes', z: n => rep('0', n) + '1' + rep('0', n), in: w => w === [...w].reverse().join(''), cf: true},
+  {t: 'one letter, square length', z: n => rep('0', n * n), in: sq, cf: false}];
+const pump = (z, c, i) => { const [a, b, d, e] = c; return z.slice(0, a) + rep(z.slice(a, b), i) + z.slice(b, d) + rep(z.slice(d, e), i) + z.slice(e); };
+const survives = (z, c, f) => [0, 2, 3].every(i => f(pump(z, c, i)));
+function allCuts(z, n) { const o = []; for (let a = 0; a <= z.length; a++) for (let e = a + 1; e <= Math.min(z.length, a + n); e++) for (let b = a; b <= e; b++) for (let d = b; d <= e; d++) if (b - a + e - d) o.push([a, b, d, e]); return o; }
+/*END*/
+const $ = i => document.getElementById(i); let cut = [2, 4, 4, 6], msg = null; $('L').innerHTML = LANGS.map((l, i) => `<option value="${i}">${l.t}</option>`).join('');
+const nice = w => w === '' ? 'ε' : w.length > 30 ? w[0] + '…' + ` (${w.length} symbols)` : w;
+$('s').innerHTML = ['u | v', 'v | w', 'w | x', 'x | y'].map((t, i) => `<label><span style="font:italic 700 18px Georgia">${t}</span><input type="range" min="0" id="r${i}"><span id="q${i}" class="m"></span></label>`).join('');
+function draw() {
+  const l = LANGS[$('L').value], n = +$('n').value, z = l.z(n), [a, b, d, e] = cut, W = Math.min(44, 880 / z.length), P = ['u', 'v', 'w', 'x', 'y'], of = k => k < a ? 0 : k < b ? 1 : k < d ? 2 : k < e ? 3 : 4, lens = [a, b - a, d - b, e - d, z.length - e];
+  $('t').innerHTML = `<div style="white-space:nowrap">${[...z].map((c, k) => `<span class="c ${P[of(k)]}" style="width:${W}px">${c}</span>`).join('')}</div><div style="display:flex;justify-content:center;height:26px">${lens.map((q, i) => q ? `<span class="part" style="width:${q * (W - 1)}px">${P[i]}</span>` : '').join('')}</div>`;
+  [0, 1, 2, 3].forEach(i => { const r = $('r' + i); r.max = z.length; r.value = cut[i]; $('q' + i).textContent = cut[i]; });
+  const mid = e - a, vx = b - a + e - d, legal = mid <= n && vx > 0;
+  $('cond').innerHTML = `|vwx| = ${mid} ≤ ${n}: <span class="${mid <= n ? 'ok' : 'no'}">${mid <= n ? 'yes' : 'no'}</span><br>vx ≠ ε, |vx| = ${vx}: <span class="${vx ? 'ok' : 'no'}">${vx ? 'yes' : 'no'}</span>`;
+  $('p').innerHTML = legal ? [0, 2, 3].map(i => { const w = pump(z, cut, i), y = l.in(w); return `<tr><td>i = ${i}</td><td class="m">${nice(w)}</td><td class="${y ? 'ok' : 'no'}">${y ? 'in L' : 'not in L'}</td></tr>`; }).join('') : '';
+  const i = [0, 2, 3].find(k => !l.in(pump(z, cut, k)));
+  $('verdict').innerHTML = !legal ? '<span class="no">Not a legal cut. Move the sliders.</span>' : i === undefined ? '<span class="ok">This cut survives. The adversary wins the round.</span>' : `<span class="no">With i = ${i} the word leaves L: we beat this cut.</span>`;
+  $('a').innerHTML = msg || '<b>All cuts</b><br>A proof must beat every legal cut, not only one. Press “Try all cuts”.';
+}
+function all() { const l = LANGS[$('L').value], n = +$('n').value, z = l.z(n), C = allCuts(z, n), S = C.filter(c => survives(z, c, l.in));
+  msg = `<b>All cuts of this word for n = ${n}</b><br>Legal cuts: <b>${C.length}</b>. Cuts that survive i = 0, 2 and 3: <b>${S.length}</b>.<br>` + (S.length ? l.cf ? '<span class="ok">The language is context-free, so there is always a survivor: the lemma shows nothing.</span>' : '<span class="no">The adversary has an answer to this word. That proves nothing about L: choose another z.</span>' : `<span class="ok">Every cut fails.</span> For n = ${n} we win; the proof on paper says the same for every n.`); draw(); return S; }
+[0, 1, 2, 3].forEach(i => $('r' + i).oninput = ev => { const v = +ev.target.value; cut[i] = v; for (let k = 0; k < 4; k++) { if (k < i && cut[k] > v) cut[k] = v; if (k > i && cut[k] < v) cut[k] = v; } draw(); });
+$('L').onchange = $('n').onchange = () => { msg = null; const n = +$('n').value; cut = [n - 2, n, n, n + 2]; if (n === 3) cut = [2, 3, 3, 4]; draw(); };
+$('all').onclick = () => all(); $('one').onclick = () => { const S = all(); if (S.length) { const full = S.filter(c => c[1] > c[0] && c[3] > c[2]); cut = (full.length ? full : S)[0].slice(); draw(); } }; all();
+</script></body></html>

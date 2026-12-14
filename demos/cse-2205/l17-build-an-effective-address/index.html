@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Addressing modes</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:19px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:22px 26px;overflow:hidden}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:18px;margin:0 0 6px;color:#51606f;font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+button,select,input{font:inherit;font-size:18px;padding:8px 14px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.card{background:#fff;border:1.5px solid #d5dbe1;border-radius:10px;padding:12px 16px}
+.hot{background:#ffe1a8!important}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:10px 14px;border-radius:0 8px 8px 0;min-height:52px}
+.bad{background:#fbe3df!important;border-color:#b3432f!important}.mut{color:#5d6b79}table{border-collapse:collapse}.ctl{display:grid;grid-template-columns:70px 1fr 90px;gap:8px 12px;align-items:center}input[type=range]{width:100%;padding:0}
+.mem td,.mem th{border:1.5px solid #cfd6dd;width:50px;height:34px;text-align:center;font:17px ui-monospace,Menlo,monospace}.mem th{background:#eef1f4;border-color:#fff;font-weight:600;font-size:15px}.ea{font:600 22px ui-monospace,Menlo,monospace}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}</style></head><body>
+<h1>Where does the operand live?</h1>
+<div class="row" id="modes"></div>
+<div class="two"><div class="card ctl">
+<span class="m">BX</span><input type="range" id="bx" aria-label="BX" min="0" max="64" step="2"><span class="m" id="vbx"></span>
+<span class="m">SI</span><input type="range" id="si" aria-label="SI" min="0" max="30" step="2"><span class="m" id="vsi"></span>
+<span class="m">disp</span><input type="range" id="d" aria-label="displacement" min="0" max="16" step="2"><span class="m" id="vd"></span></div>
+<div class="card"><div class="m" id="ins" style="font-size:24px;font-weight:700"></div><div class="ea" id="ea" style="margin-top:8px"></div><div class="m" id="pa" style="margin-top:8px"></div></div></div>
+<h2 style="margin-top:14px">Data segment, DS = 1000h (bytes in hex)</h2><table class="mem" id="mem"></table>
+<p class="say" id="say" style="margin:12px 0 0"></p>
+<script>
+const ORG=0x200,LEN=112;
+function ea(mode,r){return ((mode.b?r.bx:0)+(mode.x?r.si:0)+(mode.d?r.d:0)+(mode.a||0))&0xFFFF}
+const mem=Array.from({length:LEN},(_,i)=>i%2?0:((i/2+1)*3)&255);   // words 3, 6, 9, ... low byte first
+const word=a=>mem[a-ORG]+256*mem[a-ORG+1];
+const MODES=[{n:'Direct',t:r=>'MOV AX,[0210h]',a:0x210,say:'The offset is written in the instruction. The registers are not used.'},
+ {n:'Register indirect',t:r=>'MOV AX,[SI]',x:1,base:ORG,say:'The register itself is the offset. Add 2 to SI to step to the next word.'},
+ {n:'Based',t:(r,h)=>`MOV AX,[BX+${h(r.d)}]`,b:1,d:1,say:'A base register plus a constant: good for the fields of a record.'},
+ {n:'Indexed',t:(r,h)=>`MOV AX,W[SI]`,x:1,a:0x200,say:'A variable name plus an index: W starts at 0200h and SI counts bytes.'},
+ {n:'Based indexed',t:(r,h)=>`MOV AX,[BX+SI+${h(r.d)}]`,b:1,x:1,d:1,say:'Base + index + displacement: BX picks the row and SI picks the column of a table.'}];
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),H=(v,k=4)=>v.toString(16).toUpperCase().padStart(k,'0');
+let m=4;const B=MODES.map((x,i)=>{const b=document.createElement('button');b.textContent=x.n;b.onclick=()=>{m=i;draw()};$('modes').append(b);return b});
+function draw(){
+  const M=MODES[m],r={bx:ORG+ +$('bx').value,si:(M.base||0)+ +$('si').value,d:+$('d').value};
+  B.forEach((b,i)=>b.classList.toggle('on',i===m));
+  $('vbx').textContent=H(r.bx)+'h';$('vsi').textContent=H(r.si)+'h';$('vd').textContent=H(r.d,2)+'h';
+  $('bx').disabled=!M.b;$('si').disabled=!M.x;$('d').disabled=!M.d;
+  const e=ea(M,r),parts=[M.a?H(M.a):'',M.b?H(r.bx):'',M.x?H(r.si):'',M.d?H(r.d,2):''].filter(Boolean);
+  $('ins').textContent=M.t(r,v=>H(v,2)+'h');$('ea').textContent=`EA = ${parts.join(' + ')}${parts.length>1?' = '+H(e):''}h`;
+  $('pa').textContent=`Physical = 10000h + ${H(e)}h = ${H(0x10000+e,5)}h`;
+  let t='<tr><th></th>'+[...Array(16)].map((_,i)=>`<th>${H(i,1)}</th>`).join('')+'</tr>';
+  for(let y=0;y<LEN;y+=16)t+=`<tr><th>${H(ORG+y)}</th>`+[...Array(16)].map((_,i)=>`<td class="${[e,e+1].includes(ORG+y+i)?'hot':''}">${H(mem[y+i],2)}</td>`).join('')+'</tr>';
+  $('mem').innerHTML=t;$('say').textContent=`${M.say} AX = ${H(word(e))}h (${word(e)}).`;
+}
+$('bx').value=16;$('si').value=6;$('d').value=4;['bx','si','d'].forEach(i=>$(i).oninput=draw);draw();
+}else module.exports={ea,MODES,mem,word,ORG,LEN};
+</script>
+</body></html>

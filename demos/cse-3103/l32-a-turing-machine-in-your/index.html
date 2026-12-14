@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Turing machine</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f9;color:#222a3a;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 16px}
+.b{background:#fff;border:1px solid #d6d9e2;border-radius:10px;padding:11px 14px;margin-bottom:12px}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px system-ui;padding:8px 13px;border:2px solid #2d3a5c;border-radius:8px;background:#fff;color:#2d3a5c;cursor:pointer}button.k{background:#2d3a5c;color:#fff}
+select,input,textarea{font:600 17px ui-monospace,Menlo,monospace;border:2px solid #9aa3b8;border-radius:8px;padding:6px 8px;background:#fff;color:#222a3a}select{font-family:system-ui}
+textarea{width:100%;height:340px;resize:none;font-size:16px;line-height:1.42}
+#t{position:relative;height:150px;overflow:hidden}.c{position:absolute;top:8px;width:52px;height:56px;border:1px solid #8a93a6;display:flex;align-items:center;justify-content:center;font:700 25px ui-monospace,Menlo,monospace;background:#fff}.c.h{background:#f3c766}.c.z{color:#c3c9d6}
+#hd{position:absolute;left:438px;top:68px;width:52px;text-align:center;font-size:26px;line-height:26px}#q{position:absolute;left:394px;top:98px;width:140px;text-align:center}#q span{display:inline-block;background:#2d3a5c;color:#fff;border-radius:20px;padding:6px 18px;font:700 20px ui-monospace,Menlo,monospace}
+#ids{font:600 16px/1.5 ui-monospace,Menlo,monospace;height:262px;overflow:hidden;white-space:pre}#ids b{background:#2d3a5c;color:#fff;border-radius:5px;padding:1px 5px;margin:0 2px;font-size:14px}.ok{color:#1d7a46;font-weight:700}.no{color:#b3261e;font-weight:700}
+</style></head><body>
+<div class="b r"><span>Machine</span><select id="p"></select><span>Input</span><input id="w" size="12" maxlength="24" spellcheck="false"><button id="run" class="k">Run</button><button id="st">Step</button><button id="bk">Back</button><button id="rs">Start again</button></div>
+<div class="b"><div id="t"></div></div>
+<div class="r" style="align-items:flex-start;flex-wrap:nowrap;gap:12px"><div class="b" style="width:350px;margin:0"><b>Rules</b> (state symbol -> state symbol L or R)<textarea id="d" spellcheck="false" style="margin-top:6px"></textarea></div>
+<div class="b" style="flex:1;margin:0;height:402px"><b>Instantaneous descriptions</b><div id="ids" style="margin-top:6px"></div><div id="v" style="margin-top:10px;font-size:18px"></div></div></div><script>
+/*LOGIC*/
+const P = [
+  ['0ⁿ1ⁿ', '000111', 'start q0; accept q4\nq0 0 -> q1 X R\nq1 0 -> q1 0 R\nq1 Y -> q1 Y R\nq1 1 -> q2 Y L\nq2 0 -> q2 0 L\nq2 Y -> q2 Y L\nq2 X -> q0 X R\nq0 Y -> q3 Y R\nq3 Y -> q3 Y R\nq3 B -> q4 B R'],
+  ['0ⁿ1ⁿ2ⁿ', '001122', 'start q0; accept q5\nq0 0 -> q1 X R\nq1 0 -> q1 0 R\nq1 Y -> q1 Y R\nq1 1 -> q2 Y R\nq2 1 -> q2 1 R\nq2 Z -> q2 Z R\nq2 2 -> q3 Z L\nq3 0 -> q3 0 L\nq3 1 -> q3 1 L\nq3 Y -> q3 Y L\nq3 Z -> q3 Z L\nq3 X -> q0 X R\nq0 Y -> q4 Y R\nq4 Y -> q4 Y R\nq4 Z -> q4 Z R\nq4 B -> q5 B R'],
+  ['binary number + 1', '10111', 'start q0; accept q2\nq0 0 -> q0 0 R\nq0 1 -> q0 1 R\nq0 B -> q1 B L\nq1 1 -> q1 0 L\nq1 0 -> q2 1 L\nq1 B -> q2 1 L'],
+  ['runs for ever without a 1', '000', 'start q0; accept q1\nq0 0 -> q0 0 R\nq0 B -> q0 B R\nq0 1 -> q1 1 R'],
+  ['your own machine', '0101', 'start q0; accept q1\nq0 0 -> q0 1 R\nq0 1 -> q0 0 R\nq0 B -> q1 B L']];
+function parse(t) { const d = {}; let start = 'q0', acc = []; for (const raw of t.split('\n')) { const l = raw.trim(); if (!l) continue; let m;
+  if (/^start/.test(l)) { if (m = /start\s+(\w+)/.exec(l)) start = m[1]; if (m = /accept\s+([\w, ]+)/.exec(l)) acc = m[1].split(/[, ]+/).filter(Boolean); continue; }
+  m = /^(\S+)\s+(\S)\s*->\s*(\S+)\s+(\S)\s+([LR])$/.exec(l); if (!m) return {error: 'Cannot read: ' + l}; if (d[m[1] + ' ' + m[2]]) return {error: `Two moves for ${m[1]} and ${m[2]}: not deterministic`}; d[m[1] + ' ' + m[2]] = [m[3], m[4], m[5] === 'R' ? 1 : -1]; } return {d, start, acc}; }
+const begin = (M, w) => ({q: M.start, h: 0, t: Object.fromEntries([...w].map((c, i) => [i, c]).filter(x => x[1] !== 'B'))});
+function step(M, s) { if (M.acc.includes(s.q)) return null; const r = M.d[s.q + ' ' + (s.t[s.h] ?? 'B')]; if (!r) return null; const t = {...s.t}; if (r[1] === 'B') delete t[s.h]; else t[s.h] = r[1]; return {q: r[0], h: s.h + r[2], t}; }
+function show(s, f) { const k = [...Object.keys(s.t).map(Number), s.h], a = Math.min(...k), b = Math.max(...k); let o = ''; for (let i = a; i <= b; i++) { if (i === s.h) o += f ? f(s.q) : s.q; o += s.t[i] ?? 'B'; } return o; }
+function all(M, w, max) { const o = [begin(M, w)]; while (o.length <= max) { const n = step(M, o[o.length - 1]); if (!n) return {o, end: M.acc.includes(o[o.length - 1].q) ? 'accept' : 'halt'}; o.push(n); } return {o, end: 'limit'}; }
+/*END*/
+const $ = i => document.getElementById(i), MAX = 2000; let k = 0, R, M, timer = 0; $('p').innerHTML = P.map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
+const stop = () => { clearInterval(timer); timer = 0; $('run').textContent = 'Run'; };
+function load(k0) { stop(); M = parse($('d').value); R = M.error ? null : all(M, $('w').value.trim(), MAX); k = k0 || 0; draw(); }
+function draw() {
+  if (!R) { $('t').innerHTML = ''; $('ids').innerHTML = ''; $('v').innerHTML = `<span class="no">${M.error.replace(/</g, '&lt;')}</span>`; return; }
+  k = Math.max(0, Math.min(k, R.o.length - 1)); const s = R.o[k]; let h = ''; for (let i = -9; i <= 9; i++) { const c = s.t[s.h + i]; h += `<div class="c ${i ? '' : 'h'} ${c ? '' : 'z'}" style="left:${438 + i * 51}px">${c ?? 'B'}</div>`; }
+  $('t').innerHTML = h + `<div id="hd">▲</div><div id="q"><span>${s.q}</span></div>`;
+  const a = Math.max(0, k - 9); $('ids').innerHTML = R.o.slice(a, k + 1).map((x, i) => String(a + i).padStart(4) + '  ' + show(x, q => `<b>${q}</b>`)).join('\n');
+  const last = k === R.o.length - 1, r = M.d[s.q + ' ' + (s.t[s.h] ?? 'B')];
+  $('v').innerHTML = !last ? `Next move: δ(${s.q}, ${s.t[s.h] ?? 'B'}) = (${r[0]}, ${r[1]}, ${r[2] > 0 ? 'R' : 'L'})` : R.end === 'accept' ? `<span class="ok">Accepted after ${k} moves.</span>` : R.end === 'halt' ? `<span class="no">No move for δ(${s.q}, ${s.t[s.h] ?? 'B'}): the machine stops and does not accept.</span>` : `<span class="no">${MAX} moves and still running. Will it stop? We cannot see it from here.</span>`;
+}
+$('p').onchange = () => { const x = P[$('p').value]; $('w').value = x[1]; $('d').value = x[2]; load(); }; $('w').oninput = $('d').oninput = () => load();
+$('st').onclick = () => { stop(); k++; draw(); }; $('bk').onclick = () => { stop(); k--; draw(); }; $('rs').onclick = () => { stop(); k = 0; draw(); };
+$('run').onclick = () => { if (timer) return stop(); if (!R) return; if (k >= R.o.length - 1) k = 0; $('run').textContent = 'Pause'; timer = setInterval(() => { k += R.end === 'limit' && k > 40 ? 20 : 1; draw(); if (k >= R.o.length - 1) stop(); }, 170); };
+$('w').value = P[0][1]; $('d').value = P[0][2]; load(9);
+</script></body></html>

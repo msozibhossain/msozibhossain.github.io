@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bresenham and midpoint line</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5fb;color:#25245c;font:17px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 16px;display:flex;gap:16px}
+canvas{background:#fff;border:1px solid #cfcde4;border-radius:6px;display:block;cursor:grab;touch-action:none}#s{width:290px}.b{background:#fff;border:1px solid #d7d5ea;border-radius:10px;padding:9px 12px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:3px 4px;text-align:center;font-size:16px}th{border-bottom:2px solid #25245c}tr.on td{background:#f4e6bd;font-weight:700}tr.off td{color:#b6b5cc}
+button{font:600 16px system-ui;padding:9px 13px;border:2px solid #25245c;border-radius:8px;background:#fff;color:#25245c;cursor:pointer}button.k{background:#25245c;color:#fff}.r{display:flex;gap:8px;margin-top:12px;align-items:center}b{white-space:nowrap}
+</style></head><body><div><canvas id="c" width="622" height="622"></canvas><div class="r"><button id="st" class="k">Step</button><button id="bk">Back</button><button id="run">Run</button><button id="all">All</button><button id="ex">Other zone</button><span id="m"></span></div></div>
+<div id="s"><div class="b" id="i"></div><div class="b"><table><thead><tr><th>pixel</th><th>d</th><th>choice</th></tr></thead><tbody id="t"></tbody></table></div></div><script>
+/*LOGIC*/
+const T = [[1,0,0,1],[0,1,1,0],[0,1,-1,0],[-1,0,0,1],[-1,0,0,-1],[0,-1,-1,0],[0,-1,1,0],[1,0,0,-1]];   // to zone 0; back: the transpose
+const zoneOf = (dx, dy) => Math.abs(dx) >= Math.abs(dy) ? dx >= 0 ? (dy >= 0 ? 0 : 7) : (dy >= 0 ? 3 : 4) : dy >= 0 ? (dx >= 0 ? 1 : 2) : (dx >= 0 ? 6 : 5);
+function trace(x0, y0, x1, y1) {
+  const z = zoneOf(x1 - x0, y1 - y0), t = T[z], to = (x, y) => [t[0] * x + t[1] * y, t[2] * x + t[3] * y], back = (X, Y) => [t[0] * X + t[2] * Y, t[1] * X + t[3] * Y];
+  let [X, Y] = to(x0, y0); const [X1, Y1] = to(x1, y1), dx = X1 - X, dy = Y1 - Y, dS = 2 * dy, dT = 2 * (dy - dx), out = []; let d = 2 * dy - dx;
+  const start = [X, Y];
+  while (X < X1) { const ne = d >= 0; out.push({p: back(X, Y), X, Y, d, ne, e: back(X + 1, Y), n: back(X + 1, Y + 1), m: back(X + 1, Y + .5)}); d += ne ? dT : dS; if (ne) Y++; X++; }
+  out.push({p: back(X, Y), X, Y, d, end: true}); return {z, dx, dy, dS, dT, start, end: [X1, Y1], steps: out}; }
+/*END*/
+const $ = i => document.getElementById(i), N = 12, C = 46, O = 35, g = $('c').getContext('2d'); let P = [2, 1, 9, 4], k = 99, drag = -1, tm = 0, ei = 0;
+const at = (x, y) => [O + x * C, 622 - O - y * C], mn = v => String(v).replace('-', '−');
+const EX = [[2, 1, 9, 4], [5, 8, 2, 1], [1, 10, 11, 5], [4, 1, 7, 11], [10, 9, 1, 7], [6, 2, 2, 11]];
+function draw() {
+  const r = trace(...P), s = r.steps; k = Math.max(0, Math.min(k, s.length - 1)); g.clearRect(0, 0, 622, 622);
+  s.slice(0, k + 1).forEach((q, i) => { const [x, y] = at(...q.p); g.fillStyle = i === k ? '#25245c' : '#8f8dbd'; g.fillRect(x - C / 2, y - C / 2, C, C); });
+  g.strokeStyle = '#dddbed'; g.lineWidth = 1; g.beginPath(); for (let i = -1; i <= N + 1; i++) { g.moveTo(O + (i - .5) * C, 0); g.lineTo(O + (i - .5) * C, 622); g.moveTo(0, 622 - O - (i - .5) * C); g.lineTo(622, 622 - O - (i - .5) * C); } g.stroke();
+  g.font = '15px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#74738f'; for (let i = 0; i <= N; i++) { if (i) g.fillText(i, at(i, 0)[0], 612); g.fillText(i, 9, at(0, i)[1]); }
+  const a = at(P[0], P[1]), b = at(P[2], P[3]); g.strokeStyle = '#d9762b'; g.lineWidth = 3; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke();
+  for (const [p, t] of [[a, 'A'], [b, 'B']]) { g.beginPath(); g.arc(...p, 13, 0, 7); g.fillStyle = '#d9762b'; g.fill(); g.fillStyle = '#fff'; g.font = '700 16px system-ui'; g.fillText(t, p[0], p[1] + 1); }
+  const q = s[k]; if (!q.end) { for (const [p, t, on] of [[q.e, 'S', !q.ne], [q.n, 'T', q.ne]]) { const [x, y] = at(...p); g.strokeStyle = on ? '#1d7a46' : '#a9a7c4'; g.lineWidth = on ? 4 : 2; g.strokeRect(x - C / 2 + 2, y - C / 2 + 2, C - 4, C - 4); g.fillStyle = on ? '#1d7a46' : '#74738f'; g.font = '700 15px system-ui'; g.fillText(t, x, y + 12); }
+    const [x, y] = at(...q.m); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#c0282d'; g.fill(); }
+  $('i').innerHTML = `A (${P[0]}, ${P[1]}), B (${P[2]}, ${P[3]}): <b>zone ${r.z}</b><br>in zone 0: (${mn(r.start[0])}, ${mn(r.start[1])}) → (${mn(r.end[0])}, ${mn(r.end[1])})<br>Δx = ${r.dx}, Δy = ${r.dy}<br>d₁ = 2Δy − Δx = <b>${mn(s[0].d)}</b><br>d &lt; 0: S, d + ${r.dS}<br>d ≥ 0: T, d ${r.dT < 0 ? '− ' + -r.dT : '+ ' + r.dT}`;
+  $('t').innerHTML = s.map((q, i) => `<tr class="${i === k ? 'on' : i > k ? 'off' : ''}"><td>(${q.p.join(', ')})</td><td>${mn(q.d)}</td><td>${q.end ? 'stop' : q.ne ? 'T' : 'S'}</td></tr>`).join('');
+  $('m').textContent = q.end ? 'Drag A or B.' : q.ne ? 'd ≥ 0: take T' : 'd < 0: take S';
+}
+const stop = () => { clearInterval(tm); tm = 0; };
+$('st').onclick = () => { stop(); k = k >= trace(...P).steps.length - 1 ? 0 : k + 1; draw(); }; $('bk').onclick = () => { stop(); k--; draw(); }; $('all').onclick = () => { stop(); k = 99; draw(); };
+$('run').onclick = () => { stop(); k = 0; draw(); tm = setInterval(() => { if (k >= trace(...P).steps.length - 1) return stop(); k++; draw(); }, 700); }; $('ex').onclick = () => { stop(); P = [...EX[++ei % EX.length]]; k = 99; draw(); };
+const cell = e => { const r = $('c').getBoundingClientRect(); return [Math.max(0, Math.min(N, Math.round((e.clientX - r.left - O) / C))), Math.max(0, Math.min(N, Math.round((622 - O - e.clientY + r.top) / C)))]; };
+$('c').onpointerdown = e => { const [x, y] = cell(e), h = i => Math.hypot(P[i] - x, P[i + 1] - y); drag = h(0) < h(2) ? 0 : 2; $('c').setPointerCapture(e.pointerId); $('c').onpointermove(e); };
+$('c').onpointermove = e => { if (drag < 0) return; const [x, y] = cell(e), o = 2 - drag; if (x === P[o] && y === P[o + 1]) return; stop(); P[drag] = x; P[drag + 1] = y; k = 99; draw(); }; $('c').onpointerup = () => { drag = -1; }; draw();
+</script></body></html>

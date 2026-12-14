@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Route eight packets through a banyan switch</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:18px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:18px 24px;overflow:hidden}
+h1{font-size:25px;margin:0 0 10px}b{font-weight:650}
+button,select,input{font:inherit;font-size:17px;padding:7px 13px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+input[type=range]{padding:0;width:190px;accent-color:#24425f;vertical-align:middle;border:0}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:9px 14px;border-radius:0 8px 8px 0;min-height:48px;margin:10px 0 0}
+.say.bad{background:#fbe3df;border-color:#b3432f}.mut{color:#5d6b79}svg{display:block;background:#fff;border:1.5px solid #d5dbe1;border-radius:10px}svg text{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;fill:#1f2a37}
+label{white-space:nowrap}</style></head><body>
+<h1>Route eight packets through a banyan switch</h1>
+<div class="row"><span class="mut">Output wanted by input 0 to 7:</span><span id="sel" style="display:flex;gap:6px"></span></div>
+<div class="row"><label><input type="checkbox" id="sort" style="width:20px;height:20px;vertical-align:-4px"> Batcher sorter and trap first</label><button id="e1">Example: collision</button><button id="rnd">Random</button><button id="one">One packet</button></div>
+<svg id="sv" width="912" height="450" viewBox="0 0 912 450"></svg>
+<p class="say" id="say"></p>
+<script>
+// lines are numbered 0-7 from top to bottom. Input i enters the first stage through a perfect shuffle, as in the book's figure.
+const shuffle=i=>((i<<1)&7)|(i>>2);                                     // input line -> line at stage A
+// after stage A (box a, exit b) -> box of stage B, entry; after stage B (box, exit b) -> box of stage C
+const afterA=(a,b)=>b*2+(a&1),entryB=a=>a>>1,afterB=(x,b)=>(x&2)+b,entryC=x=>x&1;
+function route(dst){ // dst[i]: output or null. Two packets that want the same exit of a microswitch collide: the upper one goes on
+  const p=dst.map((d,i)=>d===null?null:{i,d,line:shuffle(i),path:[shuffle(i)],dead:-1}).filter(Boolean);
+  for(let s=0;s<3;s++){const used={};p.filter(x=>x.dead<0).sort((a,b)=>a.line-b.line).forEach(x=>{const box=x.line>>1,b=(x.d>>(2-s))&1,key=box*2+b;x.path.push(key);if(used[key]){x.dead=s;return}used[key]=1;x.line=s===0?afterA(box,b)*2+entryB(box):s===1?afterB(box,b)*2+entryC(box):key;x.path.push(x.line)})}
+  return p}
+function batcher(dst){ // sort by output; the trap holds back the second packet for the same output; the rest go to the top inputs
+  const all=dst.map((d,i)=>({d,i})).filter(x=>x.d!==null).sort((a,b)=>a.d-b.d||a.i-b.i),go=[],held=[];all.forEach(x=>go.length&&go[go.length-1].d===x.d?held.push(x):go.push(x));return{go,held,dst:Array.from({length:8},(_,k)=>go[k]?go[k].d:null)}}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),bin=d=>d.toString(2).padStart(3,'0'),COL=['#2f6fa8','#c07a1f','#3d8a57','#7a4b94','#137a7f','#a0522d','#5b6b1f','#334e8a'];let want=[null,6,null,null,null,7,null,2];
+for(let i=0;i<8;i++){const s=document.createElement('select');s.style.padding='6px 4px';s.innerHTML='<option value="">–</option>'+[0,1,2,3,4,5,6,7].map(d=>`<option>${d}</option>`).join('');s.setAttribute('aria-label','input '+i);s.onchange=()=>{want[i]=s.value===''?null:+s.value;draw()};$('sel').append(s)}
+function draw(){[...$('sel').children].forEach((s,i)=>s.value=want[i]===null?'':want[i]);const so=$('sort').checked,B=batcher(want),d=so?B.dst:want,p=route(d),who=so?B.go.map(x=>x.i):null;
+  const XA=270,XB=470,XC=670,W=84,yy=l=>52+l*50;let g='';
+  const wires=[];for(let i=0;i<8;i++)wires.push([150,yy(i),XA,yy(shuffle(i)),'i'+i]);for(let a=0;a<4;a++)for(let b=0;b<2;b++){wires.push([XA+W,yy(a*2+b),XB,yy(afterA(a,b)*2+entryB(a)),'a'+(a*2+b)]);wires.push([XB+W,yy(a*2+b),XC,yy(afterB(a,b)*2+entryC(a)),'b'+(a*2+b)]);wires.push([XC+W,yy(a*2+b),812,yy(a*2+b),'c'+(a*2+b)])}
+  const on={};p.forEach(x=>{const c=COL[so?who[x.i]:x.i];on['i'+x.i]=c;[['a',1],['b',3],['c',5]].forEach(([k,j],s)=>{if(x.path[j]!==undefined&&(x.dead<0||s<x.dead))on[k+x.path[j]]=c})});
+  wires.forEach(([a,b,c,e,k])=>g+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${e}" stroke="${on[k]||'#d3dae1'}" stroke-width="${on[k]?5:2}"/>`);
+  [['A',XA,'left bit'],['B',XB,'middle bit'],['C',XC,'right bit']].forEach(([n,x,t],s)=>{g+=`<text x="${x+W/2}" y="20" font-size="15" text-anchor="middle" fill="#5d6b79">${t}</text>`;for(let b=0;b<4;b++){const bad=p.filter(q=>q.dead===s&&(q.line>>1)===b).length;g+=`<rect x="${x}" y="${yy(b*2)-15}" width="${W}" height="80" rx="7" fill="${bad?'#b3432f':'#24425f'}"/><text x="${x+W/2}" y="${yy(b*2)+31}" font-size="17" text-anchor="middle" style="fill:#fff">${bad?'collision':n+'-'+(b+1)}</text>`}});
+  for(let i=0;i<8;i++){const ph=so?(B.go[i]?B.go[i]:null):want[i]===null?null:{i,d:want[i]};g+=`<text x="${so?118:20}" y="${yy(i)+6}" font-size="16">${so?'':'in '+i}</text>`+(ph?`<text x="142" y="${yy(i)+6}" font-size="16" text-anchor="end" font-weight="650">${so?`in ${ph.i} → ${bin(ph.d)}`:'→ '+bin(ph.d)}</text>`:'');g+=`<text x="822" y="${yy(i)+6}" font-size="16">out ${i} (${bin(i)})</text>`}
+  $('sv').innerHTML=g;const dead=p.filter(x=>x.dead>=0);const name=x=>so?who[x.i]:x.i;
+  $('say').textContent=(so&&B.held.length?`The trap holds ${B.held.map(x=>'input '+x.i).join(', ')}: same output as another packet, next tick. `:'')+(dead.length?`Collision: ${dead.map(x=>`input ${name(x)} (to ${x.d}) at stage ${'ABC'[x.dead]}`).join('; ')}. Two packets want the same exit of one microswitch.`:p.length?`${p.length>1?'All '+p.length+' packets on the way reach':'The packet reaches'} the right output. Each stage reads one bit: 0 = upper exit, 1 = lower exit.`:'Choose an output for at least one input.');$('say').className='say'+(dead.length?' bad':'')}
+$('sort').onchange=draw;$('e1').onclick=()=>{want=[null,6,null,null,null,7,null,2];$('sort').checked=false;draw()};$('one').onclick=()=>{want=[null,null,null,5,null,null,null,null];draw()};$('rnd').onclick=()=>{want=want.map(()=>Math.random()<.7?Math.floor(Math.random()*8):null);draw()};draw();
+}else module.exports={route,batcher,shuffle};
+</script>
+</body></html>

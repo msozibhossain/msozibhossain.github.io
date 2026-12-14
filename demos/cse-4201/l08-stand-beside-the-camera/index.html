@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>A view volume from outside</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#F8F6F0;color:#101F3D;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:14px 16px;display:flex;flex-direction:column;gap:9px}canvas{display:block;background:#fff;border:1px solid #E2E8F0;border-radius:8px;touch-action:none}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 15px/1 inherit;font-family:inherit;padding:10px 12px;border:1.5px solid #101F3D;border-radius:8px;background:#fff;color:#101F3D;cursor:pointer}
+button.on{background:#101F3D;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #A8843C;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:40px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:140px;height:26px;accent-color:#A8843C;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#A8843C}
+.box{background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:9px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}.k{font-weight:700}
+</style></head><body>
+<div class="row"><button id="p0">Perspective</button><button id="p1">Parallel</button><span style="width:8px"></span><label><input type="checkbox" id="clip" checked>Show what is cut away</label><span class="grow"></span><button id="rs">Start again</button></div>
+<div class="row" style="flex-wrap:nowrap;gap:8px"><div><canvas id="c" width="600" height="440"></canvas></div><div><canvas id="w" width="320" height="240"></canvas><div class="box mono" id="info" style="height:192px;margin-top:8px;font-size:15px;line-height:1.5;width:320px;padding:8px 10px"></div></div></div>
+<div class="row"><label>Front plane, f <input type="range" id="f" min="-4" max="8" step="0.5" value="-3" style="width:150px"><output id="f_o"></output></label><label>Back plane, b <input type="range" id="b" min="1" max="16" step="0.5" value="9" style="width:150px"><output id="b_o"></output></label><label>Window width <input type="range" id="w2" min="3" max="10" step="0.5" value="6" style="width:130px"><output id="w2_o"></output></label></div>
+<div class="row"><label>Turn the outside view <input type="range" id="yw" min="-175" max="175" step="1" value="-52" style="width:200px"><output id="yw_o"></output></label><label>Move all objects, p <input type="range" id="px" min="-8" max="8" step="0.5" value="0" style="width:170px"><output id="px_o"></output></label></div>
+<div class="box grow" id="msg" style="font-size:16px"></div>
+<script id="logic">
+// viewing coordinates (p, q, depth): the view plane is depth 0, the normal N points away from the viewer, C is at depth -5
+const CP=5;
+// six planes as functions that are >= 0 inside. w, h: the window; f, b: front and back distance
+function planes(per,w,h,f,b){const s=per?d=>(d+CP)/CP:()=>1;return {left:P=>P[0]+w/2*s(P[2]),right:P=>w/2*s(P[2])-P[0],bottom:P=>P[1]+h/2*s(P[2]),top:P=>h/2*s(P[2])-P[1],front:P=>P[2]-f,back:P=>b-P[2]}}
+const mix=(A,B,t)=>A.map((x,i)=>x+(B[i]-x)*t);
+function clipOne(poly,fn){const o=[];poly.forEach((B,i)=>{const A=poly[(i+poly.length-1)%poly.length],a=fn(A),b=fn(B);if((a>=0)!==(b>=0))o.push(mix(A,B,a/(a-b)));if(b>=0)o.push(B)});return o}
+function clipPoly(poly,pl){for(const k in pl){poly=clipOne(poly,pl[k]);if(!poly.length)return poly}return poly}
+function project(P,per){const k=per?CP/(P[2]+CP):1;return [P[0]*k,P[1]*k]}
+function box(x,y,z,a,b,c,col,name){const V=[];for(let i=0;i<8;i++)V.push([x+(i&1?a:-a)/2,y+(i&2?b:-b)/2,z+(i&4?c:-c)/2]);return {name,col,V,F:[[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]}}
+const OBJ=[box(-.9,-.9,2,2,2,2,[46,98,168],'blue box'),box(4.2,.2,4,3.4,2.2,2.2,[196,88,46],'red box'),box(-.4,1.6,8,2.8,5,3.6,[58,130,84],'green tower')];
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#101F3D',ACC='#A8843C',RULE='#E2E8F0';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+const cv=$('c'),g=cv.getContext('2d'),cw=$('w'),q=cw.getContext('2d');let per=true,K=1,OX=0,OY=0;
+function fit(pts){K=1;OX=OY=0;const o=pts.map(out),x=o.map(p=>p[0]),y=o.map(p=>p[1]),a=Math.min(...x),b=Math.max(...x),c=Math.min(...y),d=Math.max(...y);K=Math.min(548/(b-a),372/(d-c),60);OX=300-(a+b)/2*K;OY=230-(c+d)/2*K}
+const D=document,rad=a=>a*Math.PI/180;
+function out(P){const a=rad(+$('yw').value),c=Math.cos(a),s=Math.sin(a),x=P[0],y=P[1],z=P[2]-4.5,X=x*c+z*s,Z=-x*s+z*c,e=rad(21);return [OX+X*K,OY-(y*Math.cos(e)+Z*Math.sin(e))*K,Z*Math.cos(e)-y*Math.sin(e)]}
+function path(c,pts,fill,stroke,w,dash){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));if(pts.length>2)c.closePath();if(fill){c.fillStyle=fill;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=w||1;c.setLineDash(dash||[]);c.stroke();c.setLineDash([])}}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],sub=(a,b)=>a.map((x,i)=>x-b[i]);
+function lab(s,P,c,dx=8,dy=-6){const o=out(P);g.font='700 16px system-ui';g.fillStyle=c;g.fillText(s,o[0]+dx,o[1]+dy)}
+function draw(){let f=+$('f').value,b=+$('b').value;const w=+$('w2').value,h=w*.75,sx=+$('px').value;if(f>=b-.5)f=b-.5;if(per&&f<=-CP+.1)f=-CP+.5;
+ $('p0').className=per?'on':'';$('p1').className=per?'':'on';const pl=planes(per,w,h,f,b),s=d=>per?(d+CP)/CP:1,C4=d=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>[x*w/2*s(d),y*h/2*s(d),d]);
+ fit([...C4(f),...C4(b),...C4(0),per?[0,0,-CP]:[0,0,f-3.2]]);g.clearRect(0,0,600,440);q.clearRect(0,0,320,240);const items=[],shown=[],res=[];
+ OBJ.forEach(o=>{let inside=0,all=0;const V=o.V.map(P=>[P[0]+sx,P[1],P[2]]),mid=V.reduce((m,P)=>m.map((x,i)=>x+P[i]/8),[0,0,0]);const fine=V.every(P=>Object.values(pl).every(fn=>fn(P)>=0));let any=false;
+  o.F.forEach(F=>{const poly=F.map(i=>V[i]),cut=clipPoly(poly,pl);let n=cross(sub(poly[1],poly[0]),sub(poly[2],poly[0]));const m=poly.reduce((m,P)=>m.map((x,i)=>x+P[i]/4),[0,0,0]);const dd=sub(m,mid);if(n[0]*dd[0]+n[1]*dd[1]+n[2]*dd[2]<0)n=n.map(x=>-x);const l=Math.hypot(...n),t=.62+.38*Math.abs(n[0]/l*.3+n[1]/l*.8+n[2]/l*.5);const col=`rgb(${o.col.map(c=>Math.round(c*t+30)).join()})`;
+   if($('clip').checked)items.push([poly.map(out).reduce((a,p)=>a+p[2],0)/4+.5,()=>path(g,poly.map(out),null,'#8A93A3',1.4,[5,4])]);
+   if(cut.length>2){any=true;const O=cut.map(out);items.push([O.reduce((a,p)=>a+p[2],0)/O.length,()=>path(g,O,col,'#101F3D',1.2)]);
+    const eye=per?[-m[0],-m[1],-CP-m[2]]:[0,0,-1];if(n[0]*eye[0]+n[1]*eye[1]+n[2]*eye[2]>0)shown.push([cut.reduce((a,P)=>a+P[2],0)/cut.length,cut.map(P=>project(P,per)),col])}});
+  res.push(`${o.name.padEnd(12)} ${fine?'inside':any?'clipped':'outside'}`)});
+ const A=C4(f),B=C4(b),W=C4(0),I='#A8843C';
+ path(g,B.map(out),'rgba(198,166,100,.10)',I,2);[0,1,2,3].forEach(i=>{path(g,[out(A[i]),out(B[i])],null,I,2)});
+ items.sort((x,y)=>y[0]-x[0]).forEach(i=>i[1]());
+ path(g,A.map(out),'rgba(198,166,100,.16)',I,2.5);path(g,W.map(out),'rgba(16,31,61,.05)','#101F3D',2.5);
+ if(per){const E=[0,0,-CP];A.forEach(p=>path(g,[out(E),out(p)],null,I,1.2,[3,4]));const e=out(E);g.beginPath();g.arc(e[0],e[1],7,0,7);g.fillStyle='#101F3D';g.fill();lab('C',E,'#101F3D',-22,18)}else{const a=out([0,0,f-3.2]),o=out([0,0,f-.5]),t=Math.atan2(o[1]-a[1],o[0]-a[0]);path(g,[a,o],null,'#101F3D',4);g.beginPath();g.moveTo(o[0]+10*Math.cos(t),o[1]+10*Math.sin(t));g.lineTo(o[0]+11*Math.cos(t+2.4),o[1]+11*Math.sin(t+2.4));g.lineTo(o[0]+11*Math.cos(t-2.4),o[1]+11*Math.sin(t-2.4));g.fillStyle='#101F3D';g.fill();lab('V',[0,0,f-3.2],'#101F3D',-8,-10)}
+ [[[1.6*w/8+1,0,0],'p'],[[0,1.6*w/8+1,0],'q'],[[0,0,2.6],'N']].forEach(([P,n])=>{const a=out([0,0,0]),o=out(P),t=Math.atan2(o[1]-a[1],o[0]-a[0]);path(g,[a,o],null,'#C0392B',3);g.beginPath();g.moveTo(o[0]+8*Math.cos(t),o[1]+8*Math.sin(t));g.lineTo(o[0]+8*Math.cos(t+2.4),o[1]+8*Math.sin(t+2.4));g.lineTo(o[0]+8*Math.cos(t-2.4),o[1]+8*Math.sin(t-2.4));g.fillStyle='#C0392B';g.fill();lab(n,P,'#C0392B',10,-4)});
+ lab('window',W[3],'#101F3D',-30,-8);lab('front',A[0],I,-14,20);lab('back',B[2],I,4,-8);
+ g.font='16px system-ui';g.fillStyle='#53627A';g.fillText('from outside',12,24);
+ const k=300/w,XY=p=>[160+p[0]*k,120-p[1]*k];q.save();q.beginPath();q.rect(10,7.5,300,225);q.clip();shown.sort((x,y)=>y[0]-x[0]).forEach(([,p,c])=>path(q,p.map(XY),c,'#101F3D',1.4));q.restore();q.strokeStyle='#101F3D';q.lineWidth=2.5;q.strokeRect(10,7.5,300,225);q.font='16px system-ui';q.fillStyle='#53627A';q.fillText('through the window',18,28);
+ $('info').textContent=`window  ${w} × ${h.toFixed(2)}\nfront   f = ${f.toFixed(1)}\nback    b = ${b.toFixed(1)}\n`+(per?`C at depth −${CP}\n\n`:'projectors along N\n\n')+res.join('\n');
+ $('msg').innerHTML=per?`Canonical front plane: z<sub>f</sub> = (${CP} + f)/(${CP} + b) = ${((CP+f)/(CP+b)).toFixed(3)}. The gold pyramid without its tip is the view volume. Grey dashes: cut away.`:'The view volume is a box. Normalising scales it to the unit cube. A far object looks as large as a near one. Grey dashes: cut away.'}
+$('p0').onclick=()=>{per=true;draw()};$('p1').onclick=()=>{per=false;draw()};$('clip').onchange=draw;$('rs').onclick=()=>{[['f',-3],['b',9],['w2',6],['yw',-52],['px',0]].forEach(([i,v])=>{$(i).value=v;$(i+'_o').textContent=v});per=true;$('clip').checked=true;draw()};bind(['f','b','w2','yw','px'],draw);draw();
+</script></body></html>

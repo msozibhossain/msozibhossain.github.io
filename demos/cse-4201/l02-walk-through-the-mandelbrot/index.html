@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>The Mandelbrot set, pixel by pixel</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#F6F4EF;color:#34465E;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:14px 16px;display:flex;flex-direction:column;gap:9px}canvas{display:block;background:#fff;border:1px solid #DFE4EA;border-radius:8px;touch-action:none}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 15px/1 inherit;font-family:inherit;padding:10px 12px;border:1.5px solid #34465E;border-radius:8px;background:#fff;color:#34465E;cursor:pointer}
+button.on{background:#34465E;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #A8814F;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:40px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:140px;height:26px;accent-color:#A8814F;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#A8814F}
+.box{background:#fff;border:1px solid #DFE4EA;border-radius:8px;padding:9px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}.k{font-weight:700}
+</style></head><body>
+<div class="row"><button id="m0">Mandelbrot</button><button id="m1">Julia set of this z</button><span class="grow"></span><button id="zi">Zoom in ×2</button><button id="zo">Zoom out</button><button id="rs">Start again</button></div>
+<div class="row" style="align-items:stretch;flex-wrap:nowrap"><canvas id="c" width="500" height="500" style="cursor:crosshair"></canvas><div class="box grow" style="font-size:16px"><p class="k" id="zt" style="margin:0 0 6px;font-size:18px"></p><div class="mono" id="orb" style="font-size:15px;line-height:1.42"></div><p id="res" style="margin:8px 0 0;font-size:18px"></p></div></div>
+<div class="row"><label>Most iterations, N <input type="range" id="N" min="8" max="256" step="8" value="64" style="width:220px"><output id="N_o"></output></label><label><input type="checkbox" id="two">Black and white only</label></div>
+<div class="box grow" id="info"></div>
+<script id="logic">
+// x starts at x0; x = x*x + z until |x| > 2 or N rounds are done. Returns [count, escaped?]
+function count(zr,zi,N,xr,xi){let n=0;while(xr*xr+xi*xi<=4&&n<N){const t=xr*xr-xi*xi+zr;xi=2*xr*xi+zi;xr=t;n++}return [n,xr*xr+xi*xi>4]}
+const grey=(n,esc,N)=>esc?Math.min(255,Math.floor(1+254*n/N)):0;           // 0 = in the set, 1..255 = how long it took
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#34465E',ACC='#A8814F',RULE='#DFE4EA';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+const cv=$('c'),g=cv.getContext('2d'),W=500;let V=[-2,-1.25,2.5],J=null,P=[0.3,0.5],mode=0;   // V: Re_min, Im_min, side
+const f=x=>(Math.abs(x)<5e-7?0:x).toFixed(V[2]<.02?6:3).replace('-','−'),cpl=(a,b)=>f(a)+(b<0?' − ':' + ')+f(Math.abs(b))+'i';
+function draw(){const N=+$('N').value,im=g.createImageData(W,W),two=$('two').checked,d=V[2]/W;
+ for(let j=0;j<W;j++)for(let i=0;i<W;i++){const a=V[0]+i*d,b=V[1]+(W-1-j)*d,[n,e]=J?count(J[0],J[1],N,a,b):count(a,b,N,0,0),v=two?(e?255:0):grey(n,e,N),k=4*(j*W+i);im.data[k]=im.data[k+1]=im.data[k+2]=v;im.data[k+3]=255}
+ g.putImageData(im,0,0);$('m0').className=J?'':'on';$('m1').className=J?'on':'';
+ const zr=J?J[0]:P[0],zi=J?J[1]:P[1];let x=J?P[0]:0,y=J?P[1]:0;
+ const X=(P[0]-V[0])/d,Y=W-1-(P[1]-V[1])/d;g.strokeStyle='#E0552B';g.lineWidth=3;g.beginPath();g.arc(X,Y,9,0,7);g.stroke();
+ $('zt').textContent='z = '+cpl(zr,zi)+(J?'':'');let t=['x0 = '+cpl(x,y)],esc=x*x+y*y>4,n=0;while(!esc&&n<9&&n<N){const u=x*x-y*y+zr;y=2*x*y+zi;x=u;n++;t.push(`x${n} = ${cpl(x,y)}`.padEnd(26)+`|x| = ${Math.hypot(x,y).toFixed(3)}`);esc=x*x+y*y>4}
+ if(!esc)t.push('…');$('orb').textContent=t.join('\n');const [c,e]=count(zr,zi,N,J?P[0]:0,J?P[1]:0);
+ $('res').innerHTML=e?`|x| passes 2 after <b>${c}</b> rounds: not in the set.<br>Grey value: 1 + 254 · ${c}/${N} → <b>${grey(c,true,N)}</b>`:`Still |x| ≤ 2 after N = ${N} rounds: <b>black</b>, taken as a member.`;
+ $('info').innerHTML=`Re from ${f(V[0])} to ${f(V[0]+V[2])}, Im from ${f(V[1])} to ${f(V[1]+V[2])}. One pixel is ${(d).toExponential(2)} wide. ${J?'Every pixel is a starting value x0; z is fixed.':'Every pixel is one z; x0 = 0.'} Click a pixel to follow its x.`}
+cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),d=V[2]/W;P=[V[0]+Math.floor((e.clientX-r.left)*W/r.width)*d,V[1]+(W-1-Math.floor((e.clientY-r.top)*W/r.height))*d];draw()};
+const zoom=k=>{const s=V[2]*k;V=[P[0]-s/2,P[1]-s/2,s];draw()};$('zi').onclick=()=>{if(V[2]>1e-10)zoom(.5)};$('zo').onclick=()=>{if(V[2]<4)zoom(2)};
+$('m1').onclick=()=>{if(J)return;J=[...P];V=[-1.5,-1.5,3];P=[0,0];draw()};$('m0').onclick=()=>{if(!J)return;P=J;J=null;V=[-2,-1.25,2.5];draw()};$('rs').onclick=()=>{J=null;P=[.3,.5];V=[-2,-1.25,2.5];draw()};$('two').onchange=draw;bind(['N'],draw);draw();
+</script></body></html>

@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The same data on a synchronous and on a statistical link</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:18px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:18px 24px;overflow:hidden}
+h1{font-size:25px;margin:0 0 10px}b{font-weight:650}
+button,select,input{font:inherit;font-size:17px;padding:7px 13px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+input[type=range]{padding:0;width:190px;accent-color:#24425f;vertical-align:middle;border:0}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:9px 14px;border-radius:0 8px 8px 0;min-height:48px;margin:10px 0 0}
+.say.bad{background:#fbe3df;border-color:#b3432f}.mut{color:#5d6b79}svg{display:block;background:#fff;border:1.5px solid #d5dbe1;border-radius:10px}svg text{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;fill:#1f2a37}
+label{white-space:nowrap}</style></head><body>
+<h1>The same data on a synchronous and on a statistical link</h1>
+<div class="row"><label>Lines busy <input type="range" id="p" min="20" max="100" step="10" value="50"> <b id="pv"></b></label>
+<label>Statistical slots in a frame <select id="m"><option>1</option><option selected>2</option><option>3</option></select></label>
+<button id="new">New traffic</button></div>
+<div class="row"><label>Data in a slot <select id="d"><option>1</option><option selected>8</option><option>32</option></select> bits, address 2 bits</label>
+<button class="go" id="step">Next frame</button><button id="all">Show all</button></div>
+<svg id="sv" width="912" height="470" viewBox="0 0 912 470"></svg>
+<p class="say" id="say"></p>
+<script>
+const L='ABCD',T=8;
+function traffic(p,seed){let r=seed*7919+13;const rnd=()=>(r=(r*16807)%2147483647)/2147483647,c=[0,0,0,0],a=[];
+  for(let t=0;t<T;t++)a.push([0,1,2,3].map(i=>rnd()<p/100?L[i]+(++c[i]):null));return a}
+const sync=a=>a.map(f=>f.slice());                                   // one fixed slot for each line, used or not
+function stat(a,m){const q=[],out=[],left=[];let wait=0;a.forEach((f,t)=>{f.forEach(u=>u&&q.push([u,t]));const s=q.splice(0,m);s.forEach(x=>wait=Math.max(wait,t-x[1]));out.push(s.map(x=>x[0]));left.push(q.length)});return{out,left,wait}}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),COL={A:'#bcd7ee',B:'#f6d7a8',C:'#c4e3cd',D:'#e3cdea'};let seed=4,k=T;
+function draw(){const p=+$('p').value,m=+$('m').value,d=+$('d').value,a=traffic(p,seed),S=stat(a,m),w=94,x0=150;$('pv').textContent=p+'%';let s='';
+  const cell=(x,y,ww,h,u,dim)=>`<rect x="${x}" y="${y}" width="${ww}" height="${h}" fill="${u?COL[u[0]]:'#f3f4f6'}" stroke="#8794a3" ${u?'':'stroke-dasharray="4 4"'} opacity="${dim?.15:1}"/>`+(u&&!dim?`<text x="${x+ww/2}" y="${y+h/2+6}" font-size="${ww<26?13:16}" text-anchor="middle">${u}</text>`:'');
+  s+='<text x="14" y="28" font-size="16" font-weight="650">Input lines</text>';for(let t=0;t<T;t++)s+=`<text x="${x0+t*w+w/2}" y="28" font-size="15" text-anchor="middle" fill="#5d6b79">time ${t+1}</text>`;
+  for(let i=0;i<4;i++){s+=`<text x="60" y="${62+i*36}" font-size="16">Line ${L[i]}</text>`;for(let t=0;t<T;t++)s+=cell(x0+t*w,40+i*36,w-6,30,a[t][i],t>=k)}
+  s+=`<text x="14" y="222" font-size="16" font-weight="650">Synchronous</text><text x="14" y="244" font-size="15">4 slots a frame</text>`;
+  for(let t=0;t<T;t++)for(let i=0;i<4;i++)s+=cell(x0+t*w+i*22,206,22,46,a[t][i],t>=k);
+  const n=a.slice(0,k).flat().filter(Boolean).length;s+=`<text x="${x0}" y="278" font-size="16">${n} of ${4*k} slots used: ${(100*n/(4*k)).toFixed(0)}%</text>`;
+  s+=`<text x="14" y="328" font-size="16" font-weight="650">Statistical</text><text x="14" y="350" font-size="15">${m} slot${m>1?'s':''} a frame</text>`;const sw=88/4;
+  for(let t=0;t<T;t++)for(let i=0;i<m;i++)s+=cell(x0+t*w+i*88/m,312,88/m,46,S.out[t][i],t>=k);
+  const n2=S.out.slice(0,k).flat().length;s+=`<text x="${x0}" y="384" font-size="16">${n2} of ${m*k} slots used: ${(100*n2/(m*k)).toFixed(0)}%</text>`;
+  s+='<text x="14" y="424" font-size="16">Still waiting</text>';for(let t=0;t<T;t++)if(t<k)s+=`<text x="${x0+t*w+44}" y="424" font-size="17" text-anchor="middle" font-weight="650" fill="${S.left[t]>4?'#b3432f':'#1f2a37'}">${S.left[t]}</text>`;
+  s+=`<text x="14" y="456" font-size="15" fill="#5d6b79">Link rate in data bits: statistical ${m}/4 of the synchronous one; with addresses ${(m*(d+2)/(4*d)).toFixed(2)} times it</text>`;
+  $('sv').innerHTML=s;const e=d/(d+2)*100,left=S.left[k-1]||0;$('step').disabled=k>=T;
+  $('say').textContent=(d===1?`A slot carries 1 data bit and 2 address bits: an overhead of 200%. Use larger slots. `:`Every statistical slot is ${e.toFixed(0)}% data, the rest is the address. `)+(left>4?'More arrives than the link can carry: the queue grows and units are late.':left?`${left} unit${left>1?'s wait':' waits'} in the buffer for a later frame.`:'The smaller link has carried everything so far.');
+  $('say').className='say'+(left>4?' bad':'')}
+['p','m','d'].forEach(i=>$(i).oninput=draw);$('new').onclick=()=>{seed++;draw()};$('step').onclick=()=>{k=Math.min(T,k+1);draw()};$('all').onclick=()=>{k=k===T?1:T;$('all').textContent=k===T?'From the start':'Show all';draw()};$('all').textContent='From the start';draw();
+}else module.exports={traffic,sync,stat};
+</script>
+</body></html>

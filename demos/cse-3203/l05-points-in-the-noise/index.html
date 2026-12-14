@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Constellations in noise</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fc;color:#183a70;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+canvas{display:block;background:#fff;border:1px solid #ccd6e8;border-radius:8px}.r{display:flex;gap:8px;margin-bottom:10px;align-items:center;white-space:nowrap}
+button{font:600 17px system-ui;padding:8px 13px;border:2px solid #183a70;border-radius:8px;background:#fff;color:#183a70;cursor:pointer}button.on{background:#183a70;color:#fff}input{width:430px;height:28px;accent-color:#183a70}
+#m{display:flex;gap:16px}#i{width:324px;display:flex;flex-direction:column;gap:10px}.b{background:#fff;border:1px solid #ccd6e8;border-radius:8px;padding:10px 13px}.b strong{font-size:22px}.bad{color:#b3261e}.ok{color:#1d7a46}
+</style></head><body><div class="r" id="k"></div><div class="r"><b>Signal-to-noise ratio</b><input id="s" type="range" min="0" max="35" value="15"><b id="sv" style="width:64px;font-size:20px"></b><button id="n">Send again</button></div>
+<div id="m"><canvas id="c" width="584" height="584"></canvas><div id="i"><div class="b" id="a"></div><div class="b" id="e"></div><canvas id="w" width="324" height="170"></canvas><div class="b" id="p"></div></div></div><script>
+/*LOGIC*/
+const sq = m => { const s = Math.sqrt(m), o = []; for (let q = s - 1; q >= 1 - s; q -= 2) for (let i = 1 - s; i < s; i += 2) o.push([i, q]); return o; }, po = (r, d) => [r * Math.cos(d * Math.PI / 180), r * Math.sin(d * Math.PI / 180)];
+const SET = {'BPSK': [[-1, 0], [1, 0]], 'QPSK': sq(4), '8-PSK': [0, 45, 90, 135, 180, 225, 270, 315].map(d => po(1, d)), '8-QAM': [1, 2].flatMap(r => [45, 135, 225, 315].map(d => po(r, d))), '16-QAM': sq(16), '64-QAM': sq(64)};
+const norm = p => { const e = Math.sqrt(p.reduce((a, [i, q]) => a + i * i + q * q, 0) / p.length); return p.map(([i, q]) => [i / e, q / e]); };      // average power 1
+const nearest = (p, i, q) => { let b = 0, d = 1e9; p.forEach(([x, y], k) => { const t = (x - i) ** 2 + (y - q) ** 2; if (t < d) { d = t; b = k; } }); return b; };
+const minDist = p => { let d = 9; p.forEach((a, k) => p.slice(0, k).forEach(b => d = Math.min(d, Math.hypot(a[0] - b[0], a[1] - b[1])))); return d; };
+function gauss(seed) { let a = seed; const u = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; return {u, n: () => Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u())}; }
+function send(p, db, count, seed) { const g = gauss(seed), s = Math.sqrt(10 ** (-db / 10) / 2), o = []; for (let k = 0; k < count; k++) { const t = Math.floor(g.u() * p.length), i = p[t][0] + s * g.n(), q = p[t][1] + s * g.n(); o.push({i, q, ok: nearest(p, i, q) === t}); } return o; }
+/*END*/
+const $ = i => document.getElementById(i), g = $('c').getContext('2d'), h = $('w').getContext('2d'); let mode = '16-QAM', seed = 3, sel = null;
+const kb = Object.keys(SET).map(m => { const b = document.createElement('button'); b.textContent = m; b.onclick = () => { mode = m; sel = null; draw(); }; $('k').append(b); return b; }); $('s').oninput = draw; $('n').onclick = () => { seed++; draw(); };
+const C = 292, U = 165, mn = (v, d = 2) => v.toFixed(d).replace('-', '−');
+$('c').onclick = e => { const r = $('c').getBoundingClientRect(), x = (e.clientX - r.left) * 584 / r.width, y = (e.clientY - r.top) * 584 / r.height; sel = nearest(norm(SET[mode]), (x - C) / U, (C - y) / U); draw(); };
+function draw() {
+  const p = norm(SET[mode]), db = +$('s').value, o = send(p, db, 2000, seed), bad = o.filter(x => !x.ok).length, r = Math.log2(p.length); kb.forEach(b => b.className = b.textContent === mode ? 'on' : ''); $('sv').textContent = db + ' dB'; if (sel === null) sel = mode === '16-QAM' ? 3 : p.length - 1;
+  g.clearRect(0, 0, 584, 584); g.strokeStyle = '#8a98b0'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(10, C); g.lineTo(574, C); g.moveTo(C, 10); g.lineTo(C, 574); g.stroke(); g.font = '700 19px system-ui'; g.fillStyle = '#63748e'; g.fillText('I', 562, C - 10); g.fillText('Q', C + 10, 26);
+  for (const x of o) { g.fillStyle = x.ok ? 'rgba(70,120,200,.45)' : '#c62828'; g.beginPath(); g.arc(C + U * x.i, C - U * x.q, x.ok ? 2.4 : 3, 0, 7); g.fill(); }
+  p.forEach(([i, q], k) => { g.fillStyle = k === sel ? '#d98a00' : '#183a70'; g.beginPath(); g.arc(C + U * i, C - U * q, k === sel ? 10 : p.length > 20 ? 5 : 7, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); });
+  const [i, q] = p[sel], A = Math.hypot(i, q), f = Math.atan2(q, i), deg = f * 180 / Math.PI; g.strokeStyle = '#d98a00'; g.lineWidth = 3; g.beginPath(); g.moveTo(C, C); g.lineTo(C + U * i, C - U * q); g.stroke();
+  $('a').innerHTML = `<strong>${mode}</strong><br>${p.length} points, ${r} ${r === 1 ? 'bit' : 'bits'} in an element<br>S = 6.4 Mbaud gives <b>${(6.4 * r).toFixed(1)} Mbps</b><br>smallest distance <b>${minDist(p).toFixed(2)}</b>`;
+  $('e').innerHTML = `2000 elements sent<br><strong class="${bad ? 'bad' : 'ok'}">${bad} read wrongly</strong> (${(bad / 20).toFixed(bad && bad < 200 ? 2 : 0)} %)`;
+  h.clearRect(0, 0, 324, 170); h.strokeStyle = '#b9c4d8'; h.lineWidth = 1; h.beginPath(); h.moveTo(0, 85); h.lineTo(324, 85); h.stroke(); const line = (a, ph, c, w, d) => { h.setLineDash(d); h.strokeStyle = c; h.lineWidth = w; h.beginPath(); for (let x = 0; x <= 324; x++) { const y = 85 - 50 * a * Math.sin(2 * Math.PI * 2 * x / 324 + ph); x ? h.lineTo(x, y) : h.moveTo(x, y); } h.stroke(); h.setLineDash([]); };
+  line(1, 0, '#8a98b0', 2, [6, 5]); line(A, f, '#d98a00', 4, []);
+  $('p').innerHTML = `Orange point: I = ${mn(i)}, Q = ${mn(q)}<br>amplitude <b>${A.toFixed(2)}</b>, phase <b>${mn(deg, 1)}°</b><br>dashed: the carrier, 1.00 at 0°`;
+}
+draw();
+</script></body></html>

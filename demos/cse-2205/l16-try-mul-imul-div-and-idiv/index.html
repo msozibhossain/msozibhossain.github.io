@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>MUL and DIV</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:19px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:22px 26px;overflow:hidden}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:18px;margin:0 0 6px;color:#51606f;font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+button,select,input{font:inherit;font-size:18px;padding:8px 14px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.card{background:#fff;border:1.5px solid #d5dbe1;border-radius:10px;padding:12px 16px}
+.hot{background:#ffe1a8!important}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:10px 14px;border-radius:0 8px 8px 0;min-height:52px}
+.bad{background:#fbe3df!important;border-color:#b3432f!important}.mut{color:#5d6b79}table{border-collapse:collapse}input{width:110px;text-transform:uppercase;text-align:center}.regs{display:flex;gap:18px;align-items:stretch}.reg{flex:1;text-align:center}.reg b{display:block;font:700 34px ui-monospace,Menlo,monospace}
+.op{font-size:34px;align-self:center}.f{display:inline-block;min-width:130px;text-align:center;font-weight:700}</style></head><body>
+<h1>MUL, IMUL, DIV, IDIV on real bits</h1>
+<div class="row" id="ops"></div>
+<div class="row" id="sizes"></div>
+<div class="row"><label id="la">AL <input id="a" maxlength="8"></label><label id="lb">BL <input id="b" maxlength="4"></label><span class="mut">hexadecimal</span></div>
+<div class="row" id="pre"></div>
+<h2 id="h1">Before</h2><div class="regs" id="in"></div>
+<h2 style="margin-top:16px">After</h2><div class="regs" id="out"></div>
+<p class="say" id="say"></p>
+<script>
+// pure model: op, bits of the source (8 or 16), the hidden operand A and the source B as unsigned values
+function calc(op,n,A,B){
+  const M=2**n, s=(v,k)=>v>=2**(k-1)?v-2**k:v, sg=op[0]==='I';
+  if(op.endsWith('MUL')){
+    const a=sg?s(A,n):A,b=sg?s(B,n):B,p=a*b,u=((p%(M*M))+M*M)%(M*M),lo=u%M,hi=Math.floor(u/M);
+    return {a,b,p,lo,hi,cf:sg?+(s(lo,n)!==p):+(hi!==0)};
+  }
+  const a=sg?s(A,2*n):A,b=sg?s(B,n):B;
+  if(b===0)return {a,b,err:'division by zero'};
+  const q=Math.trunc(a/b)+0,r=a-q*b;
+  if(sg?(q<-M/2||q>=M/2):q>=M)return {a,b,q,r,err:'the quotient '+q+' does not fit in '+n+' bits'};
+  return {a,b,q,r,lo:((q%M)+M)%M,hi:((r%M)+M)%M};
+}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),hex=(v,d)=>v.toString(16).toUpperCase().padStart(d,'0'),hx=(v,d)=>{const t=hex(v,d);return(/^[A-F]/.test(t)?'0':'')+t+'h'};
+let op='MUL',n=8;
+const pre=[['C0 × FE unsigned','MUL',8,0xC0,0xFE],['C0 × FE signed','IMUL',8,0xC0,0xFE],['3 × (−2)','IMUL',16,3,0xFFFE],['−2205 ÷ 12','IDIV',16,0xFFFFF763,12],['0500 ÷ 4','DIV',8,0x500,4]];
+const btn=(p,t,f)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;$(p).append(b);return b};
+const ob=['MUL','IMUL','DIV','IDIV'].map(o=>btn('ops',o,()=>{const was=op.endsWith('MUL');op=o;if(was!==o.endsWith('MUL'))reset();draw()}));
+const sb=[8,16].map(k=>btn('sizes',k===8?'byte source (BL)':'word source (BX)',()=>{n=k;reset();draw()}));
+pre.forEach(p=>btn('pre',p[0],()=>{op=p[1];n=p[2];$('a').value=hex(p[3],wa());$('b').value=hex(p[4],n/4);draw()}));
+const wa=()=>op.endsWith('MUL')?n/4:n/2;
+function reset(){const m=op.endsWith('MUL');$('a').value=hex(m?0x12:100,wa());$('b').value=hex(7,n/4)}
+const reg=(t,v,x,c='')=>`<div class="card reg ${c}">${t}<b>${v}</b><span class="mut">${x}</span></div>`;
+function draw(){
+  ob.forEach(b=>b.classList.toggle('on',b.textContent===op));sb.forEach((b,i)=>b.classList.toggle('on',[8,16][i]===n));
+  const mul=op.endsWith('MUL'),A=mul?(n===8?'AL':'AX'):(n===8?'AX':'DX:AX'),B=n===8?'BL':'BX';
+  $('la').firstChild.data=A+' ';$('lb').firstChild.data=B+' ';$('h1').textContent='Before: '+op+' '+B;
+  const clean=(i,w)=>{const t=$(i).value.replace(/[^0-9a-f]/gi,'').slice(0,w);if(t!==$(i).value)$(i).value=t;return parseInt(t||'0',16)};
+  const a=clean('a',wa()),b=clean('b',n/4),r=calc(op,n,a,b),u=op[0]==='I'?'signed ':'unsigned ';
+  $('in').innerHTML=reg(A+' (hidden)',hx(a,wa()),u+r.a)+`<span class="op">${mul?'×':'÷'}</span>`+reg(B,hx(b,n/4),u+r.b);
+  const hi=n===8?'AH':'DX',lo=n===8?'AL':'AX';
+  if(r.err){$('out').innerHTML=`<div class="card reg bad">no result<b>Interrupt type 0</b><span>divide overflow</span></div>`;$('say').textContent='The CPU cannot store the answer: '+r.err+'.';return}
+  if(mul){$('out').innerHTML=reg(hi,hx(r.hi,n/4),'upper half',r.cf?'hot':'')+reg(lo,hx(r.lo,n/4),'lower half')+reg('CF = OF',r.cf,r.cf?'upper half needed':'upper half not needed',r.cf?'hot':'');
+    $('say').textContent=`${r.a} × ${r.b} = ${r.p}. `+(r.cf?`It does not fit in ${lo} alone, so CF = OF = 1.`:`${lo} alone already holds the right value, so CF = OF = 0.`)}
+  else{$('out').innerHTML=reg(lo,hx(r.lo,n/4),'quotient '+r.q)+reg(hi,hx(r.hi,n/4),'remainder '+r.r);
+    $('say').textContent=`Check: ${r.q} × ${r.b} + ${r.r} = ${r.a}. The status flags are undefined after a division.`}
+}
+$('a').oninput=$('b').oninput=draw;$('a').value='C0';$('b').value='FE';draw();
+}else module.exports={calc};
+</script>
+</body></html>

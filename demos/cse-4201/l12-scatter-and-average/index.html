@@ -1,0 +1,48 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Scattered rays: anti-aliasing and effects</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#F7F4FA;color:#302044;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:16px;display:flex;flex-direction:column;gap:10px}canvas{display:block;background:#fff;border:1px solid #E5DEED;border-radius:8px;touch-action:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 16px/1 inherit;font-family:inherit;padding:10px 14px;border:1.5px solid #302044;border-radius:8px;background:#fff;color:#302044;cursor:pointer}
+button.on{background:#302044;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #A5853F;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:46px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:150px;height:26px;accent-color:#A5853F;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#A5853F}
+.box{background:#fff;border:1px solid #E5DEED;border-radius:8px;padding:10px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}b.a{color:#A5853F}.k{font-weight:700}
+
+input[type=range]{width:150px}</style></head><body>
+<div class="row"><button id="t0">Effects</button><button id="t1">Anti-aliasing</button><span class="grow"></span><span class="k" id="hint"></span></div>
+<canvas id="c" width="928" height="452"></canvas>
+<div class="row" id="r0"><label>Rays a pixel <input type="range" id="n" min="1" max="5" step="1" value="3" style="width:100px"><output id="n_o"></output></label><label>Light size <input type="range" id="ls" min="0" max="3" step="0.25" value="1.5"><output id="ls_o"></output></label></div>
+<div class="row" id="r2"><label>Blur of the reflection <input type="range" id="gl" min="0" max="0.3" step="0.02" value="0"><output id="gl_o"></output></label><label>Movement <input type="range" id="mo" min="0" max="1.6" step="0.1" value="0"><output id="mo_o"></output></label></div>
+<div class="row" id="r1"><button id="a0">Regular 2 × 2</button><button id="a1">Regular 4 × 4</button><button id="a2">Stochastic 4 × 4</button><button id="a3">Adaptive</button><label><input type="checkbox" id="dt" checked>Show the rays</label></div>
+<div class="box grow" id="info"></div>
+<script id="logic">
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],add=(a,b,k=1)=>[a[0]+k*b[0],a[1]+k*b[1],a[2]+k*b[2]],unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+let seed=1;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+function sph(o,d,c,r){const m=add(o,c,-1),b=dot(m,d),D=b*b-dot(m,m)+r*r;if(D<0)return Infinity;const q=Math.sqrt(D);return b<0&&-b-q>1e-3?-b-q:-b+q>1e-3?-b+q:Infinity}
+// floor y = 0 (polished), a red ball that may move in x, a white ball; square light of side ls at height 7
+function shade(o,d,P,u,v,tm,depth){const A=[-1.1+P.mo*(tm-.5),1,0],B=[1.5,.7,.9];const ta=sph(o,d,A,1),tb=sph(o,d,B,.7),tf=d[1]<-1e-6?-o[1]/d[1]:Infinity,t=Math.min(ta,tb,tf);if(t===Infinity||t>60){const k=.5+.5*d[1];return[.95-.35*k,.95-.2*k,.97]}
+  const p=add(o,d,t),N=t===tf?[0,1,0]:t===ta?add(p,A,-1):add(p,B,-1).map(x=>x/.7),col=t===tf?((Math.floor(p[0])+Math.floor(p[2]))&1?[.82,.8,.86]:[.5,.46,.58]):t===ta?[.85,.22,.18]:[.95,.93,.88];
+  const l=add([2.5+(u-.5)*P.ls,6,-2.5+(v-.5)*P.ls],p,-1),dl=Math.hypot(...l),L=l.map(x=>x/dl),q=add(p,N,1e-3),lit=sph(q,L,A,1)<dl||sph(q,L,B,.7)<dl?0:1,nl=Math.max(0,dot(N,L));let c=col.map(x=>x*(.28+.8*lit*nl));
+  if(t!==tf&&lit){const R=add(L.map(x=>-x),N,2*nl),s=.5*Math.pow(Math.max(0,-dot(R,d)),40);c=c.map(x=>x+s)}
+  if(t===tf&&depth>0){let r=add(d,N,-2*dot(d,N));if(P.gl)r=unit(add(r,[(rnd()-.5)*2*P.gl,(rnd()-.5)*2*P.gl,(rnd()-.5)*2*P.gl]));if(r[1]>0){const s=shade(q,r,P,u,v,tm,0);c=c.map((x,i)=>x*.72+.35*s[i])}}return c}
+const EYE=[.1,2.1,-6.5];const primary=(x,y,W,H)=>unit([(x-W/2)/(W*.95),(H*.42-y)/(W*.95)-.06,1]);
+// n x n rays a pixel: position, light and time are scattered with jitter; light and time cells are shuffled against the position
+function pixel(x,y,W,H,n,P){let c=[0,0,0];const m=n*n,a=Math.floor(rnd()*m),b=Math.floor(rnd()*m),co=[2,5,7,11,13].find(k=>m%k!==0&&k>m/4)||1;for(let i=0;i<m;i++){const j=(i*co+a)%m,k=(i*co*co+b)%m,f=n>1?rnd:()=>.5,s=shade(EYE,primary(x+(i%n+f())/n,y+(Math.floor(i/n)+f())/n,W,H),P,(j%n+rnd())/n,(Math.floor(j/n)+rnd())/n,(k+rnd())/m,1);c=add(c,s,1/m)}return c}
+// anti-aliasing: a small picture of 30 x 20 pixels, value 0 (paper) to 1 (ink)
+const ink=(x,y)=>{const a=Math.hypot(x-9.3,y-10.2);if(a<7.2&&a>5.6)return 1;if(Math.abs((x-19)*.36-(y-3)*.93)<.28&&x>16&&x<29.5)return 1;if(Math.abs((x-19)*.14-(y-9.2)*.99)<.28&&x>17&&x<29.5)return 1;return x>18.4&&x<28.3&&y>14.3&&y<18.6&&((Math.floor((x-18.4)/.9)&1)===0)?1:0};
+function sample(mode,x,y){const P=[];if(mode<3){const n=mode===0?2:4;for(let j=0;j<n;j++)for(let i=0;i<n;i++){const r=mode===2?[rnd(),rnd()]:[.5,.5];P.push([x+(i+r[0])/n,y+(j+r[1])/n])}return{P,v:P.reduce((s,p)=>s+ink(...p),0)/P.length}}
+  const key=new Map(),f=(a,b)=>{const k=a+','+b;if(!key.has(k)){key.set(k,ink(a,b));P.push([a,b])}return key.get(k)};const go=(a,b,h,l)=>{const s=[f(a+h/2,b+h/2),f(a,b),f(a+h,b),f(a,b+h),f(a+h,b+h)],lo=Math.min(...s),hi=Math.max(...s);if(hi-lo<.1||l===0)return s.reduce((p,q)=>p+q)/5;const k=h/2;return(go(a,b,k,l-1)+go(a+k,b,k,l-1)+go(a,b+k,k,l-1)+go(a+k,b+k,k,l-1))/4};return{v:go(x,y,1,2),P}}
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#302044',ACC='#A5853F',RULE='#E5DEED';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+
+const cv=$('c'),g=cv.getContext('2d');let tab=0,aa=3;
+function txt(s,x,y,c=INK,f='600 16px system-ui',a='left'){g.font=f;g.textAlign=a;g.fillStyle=c;g.fillText(s,x,y)}
+function draw(){[0,1].forEach(i=>$('t'+i).className=i===tab?'on':'');[0,1,2,3].forEach(i=>$('a'+i).className=i===aa?'on':'');$('r0').style.display=$('r2').style.display=tab?'none':'';$('r1').style.display=tab?'':'none';$('hint').textContent=tab?'':'Try each slider alone, with 1 ray, then with more.';g.clearRect(0,0,928,452);seed=7;tab?alias():scene()}
+function scene(){const n=+$('n').value,P={ls:+$('ls').value,gl:+$('gl').value,mo:+$('mo').value},W=680,H=452,im=g.createImageData(W,H),t0=performance.now();for(let y=0;y<H;y+=2)for(let x=0;x<W;x+=2){const c=pixel(x/2,y/2,W/2,H/2,n,P);for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]]){const o=4*((y+b)*W+x+a);for(let i=0;i<3;i++)im.data[o+i]=255*Math.min(1,c[i]);im.data[o+3]=255}}g.putImageData(im,0,0);
+  txt('What is scattered',704,34,INK,'700 18px system-ui');[['position in the pixel',n>1,'smooth edges'],['point on the light',P.ls>0,'soft shadow'],['reflected direction',P.gl>0,'blurry reflection'],['time',P.mo>0,'motion blur']].forEach(([a,on,b],i)=>{const y=66+i*62;g.beginPath();g.arc(714,y,8,0,7);g.fillStyle=on?'#1E7F4F':'#D5CEDD';g.fill();txt(a,732,y+6);txt(b,732,y+28,'#82738F','16px system-ui')});
+  txt(`${n*n} ray${n>1?'s':''} a pixel`,704,340,INK,'700 18px system-ui');
+  $('info').innerHTML=n===1?'<b>One ray a pixel.</b> Each ray still picks one random point of the light, one direction and one moment, so the effects turn into noise. Raise the number of rays.':`<b>${n*n} rays a pixel, the same rays serve all effects.</b> Each ray gets its own position in the pixel, point on the light, reflected direction and time; the pixel shows their average. Noise falls slowly: four times the rays halve it.`}
+function alias(){const C=14.8,X=[4,482],Y=60,W=30,H=20;let tot=0;for(let k=0;k<2;k++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){const r=k?sample(aa,x,y):{v:ink(x+.5,y+.5),P:[[x+.5,y+.5]]};if(k)tot+=r.P.length;const v=Math.round(250-200*r.v);g.fillStyle=`rgb(${v},${v-6},${v+2})`;g.fillRect(X[k]+x*C,Y+y*C,C,C);if($('dt').checked&&k){g.fillStyle='#D12F2F';r.P.forEach(p=>g.fillRect(X[k]+p[0]*C-.8,Y+p[1]*C-.8,1.8,1.8))}}
+  X.forEach(x=>{g.strokeStyle=INK;g.lineWidth=2;g.strokeRect(x,Y,W*C,H*C)});txt('One ray through each pixel centre',X[0],40,INK,'700 18px system-ui');txt(['Regular supersampling, 2 × 2','Regular supersampling, 4 × 4','Stochastic supersampling, 4 × 4','Adaptive supersampling, 2 levels'][aa],X[1],40,INK,'700 18px system-ui');txt(`${W*H} rays`,X[0],388);txt(`${tot} rays, ${(tot/W/H).toFixed(1)} a pixel`,X[1],388);txt('A ring, two thin lines and a fine grating on 30 × 20 pixels. The red dots are the rays.',X[0],424,INK,'16px system-ui');
+  $('info').innerHTML=['Four rays in fixed places: edges get in-between greys, but the fine grating at the bottom still shows a false pattern.','Sixteen rays in fixed places: smoother edges, four times the work, also in the empty areas.','Sixteen rays, each displaced at random inside its subpixel: regular false patterns turn into slight noise, which the eye forgives more easily.','Centre and corners first. Only where the five colours differ is the pixel divided into 2 × 2 and tested again: the rays gather at the edges. Corner rays are shared inside a pixel here; a real program also shares them between neighbours.'][aa]}
+[0,1].forEach(i=>$('t'+i).onclick=()=>{tab=i;draw()});[0,1,2,3].forEach(i=>$('a'+i).onclick=()=>{aa=i;draw()});$('dt').onchange=draw;const go=()=>{cancelAnimationFrame(go.q);go.q=requestAnimationFrame(draw)};bind(['n','ls','gl','mo'],go);$('n_o').textContent='3 × 3';$('n').addEventListener('input',()=>$('n_o').textContent=$('n').value+' × '+$('n').value);draw();
+</script></body></html>

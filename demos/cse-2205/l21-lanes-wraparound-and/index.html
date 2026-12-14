@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SIMD lanes</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:19px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:22px 26px;overflow:hidden}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:18px;margin:0 0 6px;color:#51606f;font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+button,select,input{font:inherit;font-size:18px;padding:8px 14px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.card{background:#fff;border:1.5px solid #d5dbe1;border-radius:10px;padding:12px 16px}
+.hot{background:#ffe1a8!important}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:10px 14px;border-radius:0 8px 8px 0;min-height:52px}
+.bad{background:#fbe3df!important;border-color:#b3432f!important}.mut{color:#5d6b79}table{border-collapse:collapse}.l{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:center;margin:0 0 10px}.lanes{display:flex;gap:6px}.lanes>*{flex:1;min-width:0;text-align:center;font:700 24px ui-monospace,Menlo,monospace;height:70px;padding:0;line-height:66px;border:1.5px solid #8794a3;border-radius:8px;background:#fff}.lanes input{width:0}.lanes .sm{font-size:17px;height:36px;line-height:33px;font-weight:500;border-color:#d5dbe1}</style></head><body>
+<h1>Eight bytes, one instruction</h1>
+<div class="row" id="ops"></div>
+<div class="row" id="pre"></div>
+<div class="l"><span class="m">MM0</span><div class="lanes" id="a"></div></div>
+<div class="l"><span class="m">MM1</span><div class="lanes" id="b"></div></div>
+<h2 id="lt"></h2>
+<div class="l"><span>exact</span><div class="lanes" id="ex"></div></div>
+<div class="l"><b class="m">MM0</b><div class="lanes" id="r"></div></div>
+<div class="l"><span>in hex</span><div class="lanes" id="hx"></div></div>
+<p class="say" id="say" style="margin:0"></p>
+<script>
+const OPS={PADDB:[1,'+','wrap',0],PADDSB:[1,'+','sat',1],PADDUSB:[1,'+','sat',0],PSUBB:[1,'-','wrap',0],PSUBUSB:[1,'-','sat',0],PADDW:[2,'+','wrap',0],PADDUSW:[2,'+','sat',0],PCMPEQB:[1,'=','mask',0]};
+// a, b: eight bytes, element 0 = lane 0 (least significant)
+function run(op,a,b){
+  const [w,o,rule,sg]=OPS[op],M=256**w,out=[];
+  for(let i=0;i<8;i+=w){
+    let x=0,y=0;for(let k=w-1;k>=0;k--){x=x*256+a[i+k];y=y*256+b[i+k]}
+    if(sg){if(x>=M/2)x-=M;if(y>=M/2)y-=M}
+    if(rule==='mask'){out.push({x,y,ex:x===y?'equal':'no',v:x===y?M-1:0,u:x===y?M-1:0,hot:x===y});continue}
+    const t=o==='+'?x+y:x-y,lo=sg?-M/2:0,hi=sg?M/2-1:M-1,v=rule==='sat'?Math.min(hi,Math.max(lo,t)):((t%M)+M)%M;
+    out.push({x,y,ex:t,v,u:(v+M)%M,hot:v!==t});
+  }
+  return out;
+}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i);let op='PADDUSB';
+const SETS=[['Bright pixels',[10,120,200,250,0,90,175,176],[80,80,80,80,80,80,80,80]],['Dark pixels',[30,100,5,200,60,50,49,255],[50,40,5,250,50,50,50,50]],['Carry test',[255,0,255,255,1,0,200,200],[1,0,1,0,255,0,100,100]]];
+const B=Object.keys(OPS).map(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>{op=o;draw()};$('ops').append(b);return b});
+const inp={a:[],b:[]};['a','b'].forEach(r=>{for(let i=7;i>=0;i--){const e=document.createElement('input');e.setAttribute('aria-label',`${r==='a'?'MM0':'MM1'} byte ${i}`);e.inputMode='numeric';e.oninput=draw;$(r).append(e);inp[r][i]=e}});
+SETS.forEach(s=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>load(s);$('pre').append(b)});
+const note=document.createElement('span');note.className='mut';note.textContent='bytes 0 to 255, lane 0 on the right';$('pre').append(note);
+function load(s){for(let i=0;i<8;i++){inp.a[i].value=s[1][i];inp.b[i].value=s[2][i]}draw()}
+function draw(){
+  const get=r=>inp[r].map(e=>Math.max(0,Math.min(255,parseInt(e.value,10)||0))),w=OPS[op][0],R=run(op,get('a'),get('b')),rev=[...R].reverse();
+  B.forEach(b=>b.classList.toggle('on',b.textContent===op));
+  $('ex').innerHTML=rev.map(q=>`<div class="sm">${q.ex}</div>`).join('');$('r').innerHTML=rev.map(q=>`<div class="${q.hot?'hot':''}">${q.v}</div>`).join('');
+  $('hx').innerHTML=rev.map(q=>`<div class="sm">${q.u.toString(16).toUpperCase().padStart(2*w,'0')}</div>`).join('');
+  $('lt').textContent=`${op}: ${8/w} lanes of ${8*w} bits, ${OPS[op][3]?'signed':'unsigned'} values`;
+  const n=R.filter(q=>q.hot).length,[,,rule,sg]=OPS[op],hi=sg?'−128 to 127':w===1?'0 to 255':'0 to 65535';
+  $('say').textContent=rule==='mask'?`${n} lane${n===1?' is':'s are'} equal and became FF. The result is a mask, not a flag.`:n?`${n} of ${R.length} results did not fit in ${hi}. They were ${rule==='sat'?'limited to the nearest end of the range (saturation).':'wrapped around: the carry is lost.'}`:`Every result fits in ${hi}.`;
+}
+load(SETS[0]);
+}else module.exports={OPS,run};
+</script>
+</body></html>

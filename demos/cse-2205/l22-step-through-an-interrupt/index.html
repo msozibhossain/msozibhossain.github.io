@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Interrupt sequence</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:19px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:22px 26px;overflow:hidden}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:18px;margin:0 0 6px;color:#51606f;font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+button,select,input{font:inherit;font-size:18px;padding:8px 14px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.card{background:#fff;border:1.5px solid #d5dbe1;border-radius:10px;padding:12px 16px}
+.hot{background:#ffe1a8!important}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:10px 14px;border-radius:0 8px 8px 0;min-height:52px}
+.bad{background:#fbe3df!important;border-color:#b3432f!important}.mut{color:#5d6b79}table{border-collapse:collapse}.g{display:grid;grid-template-columns:1fr 1fr;gap:18px}.regs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.regs div{border:1.5px solid #d5dbe1;border-radius:8px;padding:5px 12px;font:600 20px ui-monospace,Menlo,monospace;background:#fff}
+.st{width:100%}.st td{border:1.5px solid #cfd6dd;height:38px;font:19px ui-monospace,Menlo,monospace;padding:0 12px;background:#fff}.st td:first-child,.st td:last-child{border:0;background:none;width:78px;white-space:nowrap;color:#51606f;padding:0 6px}input{width:90px;text-align:center;text-transform:uppercase}ol{margin:0;padding-left:30px;font-size:18px;line-height:1.5}li.hot{border-radius:5px;font-weight:600}li.todo{color:#7b8794}</style></head><body>
+<h1>One interrupt, step by step</h1>
+<div class="row"><label>Type (hex) <input id="t" maxlength="2" value="21"></label><button id="p1">21 DOS</button><button id="p2">09 keyboard</button><button id="p3">00 divide error</button></div>
+<div class="row"><button class="go" id="next">Next step</button><button id="back">Back</button><button id="reset">Start again</button><b class="m" id="vec"></b></div>
+<div class="g"><div><h2>What the CPU does</h2><div class="card"><ol id="steps"></ol></div></div>
+<div><h2>Registers</h2><div class="regs" id="regs"></div><h2 style="margin-top:12px">Stack</h2><table class="st" id="st"></table></div></div>
+<p class="say" id="say" style="margin:14px 0 0"></p>
+<script>
+const VEC={0x21:[0x0100,0x1460],9:[0xF000,0xE987]};   // CS, IP (the DOS value is an example)
+const vector=n=>VEC[n]||[0x0800,0x10*n];
+const isHw=n=>n>=8&&n<=15;
+function states(n){          // every state of the machine, one per step
+  const [cs,ip]=vector(n),ret=isHw(n)?0x50:0x52;   // INT n is 2 bytes long
+  const s={CS:0x1200,IP:0x50,FL:0xF246,SP:0x100,st:[]},L=[];const snap=(t,e)=>L.push({t,e,...s,st:[...s.st]});
+  const push=(v,w)=>{s.SP-=2;s.st.unshift([s.SP,v,w])};
+  snap('','The main program runs. The return offset will be '+ret.toString(16).padStart(4,'0').toUpperCase()+'h.');
+  s.IP=ret;push(s.FL,'FLAGS');snap('Push FLAGS','Unlike CALL, an interrupt saves the flags.');
+  s.FL&=~0x300;snap('Clear IF and TF','Bit 9 and bit 8 become 0, so INTR cannot disturb the routine.');
+  push(s.CS,'CS');snap('Push CS','The segment of the interrupted program.');
+  push(ret,'IP');snap('Push IP',isHw(n)?'The offset of the instruction that runs after the return.':n===0?'On the 8086: the instruction after the DIV (2 bytes long). From the 80286 on: the DIV itself.':'INT n is 2 bytes long, so the next instruction is at 0052h.');
+  s.IP=ip;s.CS=cs;snap('Load IP and CS from the vector','Offset from the first word, segment from the second.');
+  snap(isHw(n)?'Run the routine, send EOI':'Run the routine',isHw(n)?'OUT 20h,AL with AL = 20h tells the 8259A that the service is done.':'It saves the registers it uses and restores them.');
+  s.IP=ret;s.CS=0x1200;s.FL=0xF246;s.SP=0x100;s.st=[];snap('IRET: pop IP, CS, FLAGS','IF is 1 again, SP is back at 0100h: the program goes on.');
+  return L;
+}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),H=(v,k=4)=>v.toString(16).toUpperCase().padStart(k,'0'),HX=(v,k=4)=>{const t=H(v,k);return(/^[A-F]/.test(t)?'0':'')+t+'h'};let k=5;
+function draw(){
+  const n=parseInt($('t').value.replace(/[^0-9a-f]/gi,'')||'0',16),L=states(n),s=L[k],pr=L[Math.max(0,k-1)],v=vector(n);
+  $('vec').textContent=`Vector at 4 × ${HX(n,2)} = ${HX(4*n,5)}`;
+  $('steps').innerHTML=L.slice(1).map((x,i)=>`<li class="${i+1===k?'hot':i+1>k?'todo':''}">${x.t}</li>`).join('');
+  $('regs').innerHTML=[['CS',s.CS,pr.CS],['IP',s.IP,pr.IP],['FLAGS',s.FL,pr.FL],['SP',s.SP,pr.SP]].map(r=>`<div class="${k&&r[1]!==r[2]?'hot':''}">${r[0]} ${H(r[1])}</div>`).join('')+`<div>IF = ${s.FL>>9&1}</div><div style="font-size:17px;white-space:nowrap">to ${H(v[0])}:${H(v[1])}</div>`;
+  $('st').innerHTML=[0xFA,0xFC,0xFE,0x100].map(a=>{const e=s.st.find(x=>x[0]===a);return `<tr><td>${H(a)}</td><td class="${k&&a===s.SP&&s.SP<pr.SP?'hot':''}">${a===0x100?'bottom':e?H(e[1])+'  '+e[2]:''}&nbsp;</td><td>${a===s.SP?'◀ SP':''}</td></tr>`}).join('');
+  $('say').textContent=s.e;$('back').disabled=!k;$('next').disabled=k===L.length-1;
+}
+$('next').onclick=()=>{k++;draw()};$('back').onclick=()=>{k--;draw()};$('reset').onclick=()=>{k=0;draw()};$('t').oninput=()=>{k=0;draw()};
+[['p1','21'],['p2','09'],['p3','00']].forEach(([i,v])=>$(i).onclick=()=>{$('t').value=v;k=0;draw()});draw();
+}else module.exports={states,vector};
+</script>
+</body></html>

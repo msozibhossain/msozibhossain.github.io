@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Macro expansion</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:19px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:22px 26px;overflow:hidden}
+h1{font-size:26px;margin:0 0 14px}h2{font-size:18px;margin:0 0 6px;color:#51606f;font-weight:600}
+code,.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+button,select,input{font:inherit;font-size:18px;padding:8px 14px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.card{background:#fff;border:1.5px solid #d5dbe1;border-radius:10px;padding:12px 16px}
+.hot{background:#ffe1a8!important}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:10px 14px;border-radius:0 8px 8px 0;min-height:52px}
+.bad{background:#fbe3df!important;border-color:#b3432f!important}.mut{color:#5d6b79}table{border-collapse:collapse}.g{display:grid;grid-template-columns:1fr 1fr;gap:18px}pre{margin:0;font:18px/1.5 ui-monospace,Menlo,monospace;min-height:268px}pre .hot{border-radius:4px;padding:0 3px;font-weight:700}input[type=text]{width:130px;font-family:ui-monospace,Menlo,monospace}
+#out{max-height:300px;overflow:auto;min-height:300px}label.c{display:flex;gap:8px;align-items:center}input[type=checkbox]{width:22px;height:22px}</style></head><body>
+<h1>What the assembler inserts</h1>
+<div class="row" id="ms"></div>
+<div class="row"><span class="m" id="nm" style="font-weight:700"></span><input type="text" id="a" aria-label="first argument"><input type="text" id="b" aria-label="second argument"><button class="go" id="add">Call it again</button><button id="clr">Clear</button><label class="c" id="lw"><input type="checkbox" id="loc" checked> use LOCAL</label></div>
+<div class="g"><div><h2>Definition (no machine code)</h2><div class="card"><pre id="def"></pre></div></div><div><h2>Expanded program</h2><div class="card"><pre id="out"></pre></div></div></div>
+<p class="say" id="say" style="margin:14px 0 0"></p>
+<script>
+const MAC={PUTCH:{p:['CHR'],b:['PUSH AX','PUSH DX','MOV  AH,2','MOV  DL,CHR','INT  21h','POP  DX','POP  AX'],size:10,d:["'R'"]},
+ MAXW:{p:['A','B'],l:['OK'],b:['MOV  AX,A','CMP  AX,B','JGE  OK','MOV  AX,B','OK:'],d:['X','Y']},
+ ABSW:{p:['R'],l:['POS'],b:['OR   R,R','JGE  POS','NEG  R','POS:'],size:6,d:['BX']}};
+// expand(list of calls, use LOCAL?) -> [{call, lines}], and the labels defined twice
+function expand(calls,useLocal){
+  let k=0;const seen={},dup=[];
+  const ex=calls.map(c=>{const m=MAC[c.name],map={};m.p.forEach((p,i)=>map[p]=c.args[i]||'');
+    if(useLocal)(m.l||[]).forEach(l=>map[l]='??'+(k++).toString(16).toUpperCase().padStart(4,'0'));
+    const lines=m.b.map(l=>l.replace(/[A-Za-z_]\w*/g,w=>w in map?map[w]:w));
+    lines.forEach(l=>{if(l.endsWith(':')){const n=l.slice(0,-1);if(seen[n])dup.push(n);seen[n]=1}});return{call:c,lines}});
+  return{ex,dup};
+}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),E=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]);let cur='PUTCH',calls=[];
+const B=Object.keys(MAC).map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{cur=n;reset()};$('ms').append(b);return b});
+const args=()=>[$('a').value.trim().slice(0,12),$('b').value.trim().slice(0,12)].slice(0,MAC[cur].p.length);
+function reset(){const m=MAC[cur];$('a').value=m.d[0];$('b').value=m.d[1]||'';$('b').style.display=m.p.length>1?'':'none';calls=[{name:cur,args:args()}];draw()}
+function draw(){
+  const m=MAC[cur],L=$('loc').checked,{ex,dup}=expand(calls,L);
+  B.forEach(b=>b.classList.toggle('on',b.textContent===cur));$('nm').textContent=cur;$('lw').style.visibility=m.l?'visible':'hidden';
+  $('def').innerHTML=[`${cur}  MACRO <span class="hot">${m.p.join(',')}</span>`,...(m.l&&L?['       LOCAL '+m.l]:[]),...m.b.map(l=>(l.endsWith(':')?'':'       ')+E(l).replace(/[A-Z]+/g,w=>m.p.includes(w)?`<span class="hot">${w}</span>`:w)),'       ENDM'].join('\n');
+  $('out').innerHTML=ex.map(e=>`<span class="mut">; ${e.call.name} ${E(e.call.args.join(','))}</span>\n`+e.lines.map((l,i)=>{const s=E(l),lab=l.endsWith(':'),bad=lab&&dup.includes(l.slice(0,-1));return (lab?'':'       ')+(bad?`<span class="hot bad">${s}</span>`:s!==E(m.b[i])?`<span style="color:#9a4b12;font-weight:700">${s}</span>`:s)}).join('\n')).join('\n');
+  let t=`${calls.length} call${calls.length>1?'s':''}: the body was copied ${calls.length} time${calls.length>1?'s':''}`+(m.size&&!(cur==='PUTCH'&&!/^'.'$/.test(calls[0].args[0]))?`, ${m.size*calls.length} bytes of code. `:'. ');
+  if(dup.length)t+=`Error: the label ${dup[0]} is defined more than once. Switch LOCAL on.`;
+  else if(cur==='PUTCH'&&calls.some(c=>/^A[HX]$/i.test(c.args[0])))t+='Careful: the body changes AH before it uses the argument.';
+  else t+='The argument was replaced as text, not as a value.';
+  $('say').textContent=t;$('say').classList.toggle('bad',!!dup.length);$('out').scrollTop=$('out').scrollHeight;
+}
+$('a').oninput=$('b').oninput=()=>{calls[calls.length-1].args=args();draw()};$('add').onclick=()=>{calls.push({name:cur,args:args()});draw()};$('clr').onclick=reset;$('loc').onchange=draw;reset();
+}else module.exports={MAC,expand};
+</script>
+</body></html>

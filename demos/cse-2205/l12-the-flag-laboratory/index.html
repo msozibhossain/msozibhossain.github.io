@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set the operands, watch the flags</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:100%;min-height:100vh;background:#f7f8fa;color:#1c2733;font:17px/1.4 system-ui,"Segoe UI",Helvetica,Arial,sans-serif;padding:22px 26px}
+h1{font-size:25px;margin-bottom:12px}
+.mono{font-family:Consolas,Menlo,"Courier New",monospace}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card{background:#fff;border:1px solid #d5dbe3;border-radius:12px;padding:14px 16px}
+button{font:600 17px system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:9px;border:2px solid #1f5f8b;background:#fff;color:#1f5f8b;cursor:pointer}
+button.on,button.go{background:#1f5f8b;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #e0a030;outline-offset:2px}
+input[type=text]{font:600 20px Consolas,Menlo,monospace;height:44px;padding:0 10px;border:2px solid #93a1b1;border-radius:9px;background:#fff;color:#1c2733}
+input[type=range]{accent-color:#1f5f8b;height:34px}
+.muted{color:#56636f}
+.lab{font-size:15px;color:#56636f;font-weight:600}
+
+.sl{display:grid;grid-template-columns:34px 1fr 86px;gap:12px;align-items:center}
+.sl b{font:700 24px Consolas,Menlo,monospace}.sl input[type=text]{width:86px;text-align:center}
+table{border-collapse:collapse;width:100%}td,th{text-align:center;padding:4px 2px;font-size:17px}
+th{font-size:15px;color:#56636f}.bt{font:700 24px Consolas,Menlo,monospace;width:38px}.res td{border-top:3px solid #1c2733;background:#eaf2f8}
+.cy{font:600 17px Consolas,Menlo,monospace;color:#b4532a}
+.fl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.f{border-radius:12px;padding:9px 14px;background:#e6ecf2;min-height:100px;font-size:17px;line-height:1.3}.f b{font:700 23px Consolas,Menlo,monospace;display:block}
+.f.one{background:#1f5f8b;color:#fff}
+#pre button{font-size:15px;padding:6px 10px;min-height:40px}
+</style></head><body>
+<h1>Set the operands, watch the flags</h1>
+<div class="card"><div class="row" style="margin-bottom:8px"><button data-op="ADD" class="mono">ADD</button><button data-op="SUB" class="mono">SUB / CMP</button><span class="lab" style="margin-left:8px">Try</span><span class="row" id="pre" style="gap:8px"></span></div>
+<div class="sl"><b>AL</b><input type="range" id="a" max="255" min="0" aria-label="AL"><input type="text" id="ah" maxlength="2" aria-label="AL in hex"></div>
+<div class="sl"><b>BL</b><input type="range" id="b" max="255" min="0" aria-label="BL"><input type="text" id="bh" maxlength="2" aria-label="BL in hex"></div></div>
+<div class="card" style="margin-top:12px;padding:8px 14px"><table id="t"></table></div>
+<div class="fl" id="f"></div>
+<script>
+// LOGIC
+function alu(op,a,b){                                          // 8-bit ADD or SUB: result, flags, carry or borrow into each bit
+ let c=0,r=0;const cin=[];
+ for(let i=0;i<8;i++){const x=a>>i&1,y=b>>i&1;cin.push(c);r|=(x^y^c)<<i;c=op==='ADD'?(x&y|x&c|y&c):((~x&y|~x&c|y&c)&1)}
+ cin.push(c);                                                  // cin[i] goes into bit i, cin[8] leaves bit 7
+ let ones=0;for(let i=0;i<8;i++)ones+=r>>i&1;
+ return {r,cin,ones,CF:c,PF:ones%2?0:1,AF:cin[4],ZF:r===0?1:0,SF:r>>7,OF:cin[7]^cin[8]};
+}
+const sg=x=>x>127?x-256:x,hx=x=>x.toString(16).toUpperCase().padStart(2,'0');
+// VIEW
+const $=i=>document.getElementById(i);let op='ADD',A=0x7F,B=1;const mi=v=>v<0?'−'+-v:''+v,sn=v=>mi(sg(v));
+const PRE=[['7F + 01','ADD',0x7F,1],['FF + 01','ADD',0xFF,1],['C0 + 90','ADD',0xC0,0x90],['05 \u2212 07','SUB',5,7],['90 \u2212 20','SUB',0x90,0x20]];
+$('pre').innerHTML=PRE.map((p,i)=>`<button data-p="${i}" class="mono">${p[0]}</button>`).join('');
+function draw(typing){
+ const z=alu(op,A,B),add=op==='ADD',w=add?'carry':'borrow',s=add?'+':'\u2212';
+ $('a').value=A;$('b').value=B;if(typing!=='ah')$('ah').value=hx(A);if(typing!=='bh')$('bh').value=hx(B);
+ document.querySelectorAll('[data-op]').forEach(b=>b.classList.toggle('on',b.dataset.op===op));
+ const bits=x=>[7,6,5,4,3,2,1,0].map(i=>`<td class="bt">${x>>i&1}</td>`).join('');
+ const line=(n,x,c)=>`<tr class="${c||''}"><th>${n}</th><td></td>${bits(x)}<td class="mono"><b>${hx(x)}h</b></td><td>${x}</td><td>${sn(x)}</td></tr>`;
+ $('t').innerHTML=`<tr><th></th><th>out</th>${[7,6,5,4,3,2,1,0].map(i=>`<th>${i}</th>`).join('')}<th>hex</th><th>unsigned</th><th>signed</th></tr>
+ <tr><th>${w} in</th>${[8,7,6,5,4,3,2,1,0].map(i=>`<td class="cy">${z.cin[i]}</td>`).join('')}<td></td><td></td><td></td></tr>`+line('AL',A)+line(s+' BL',B)+line('result',z.r,'res');
+ const u=add?A+B:A-B,t=add?sg(A)+sg(B):sg(A)-sg(B);
+ const F=[['CF',`unsigned: ${A} ${s} ${B} = ${mi(u)}, ${z.CF?'outside':'inside'} 0 to 255`],['OF',`signed: ${sn(A)} ${s} ${sg(B)<0?'('+sn(B)+')':sn(B)} = ${mi(t)}, ${z.OF?'outside':'inside'} \u2212128 to 127`],['SF',`top bit of the result is ${z.SF}`],
+ ['ZF',z.ZF?'the result is zero':'the result is not zero'],['AF',`${w} ${add?'from bit 3 to bit 4':'into bit 3 from bit 4'}: ${z.AF?'yes':'no'}`],['PF',`ones in the result: ${z.ones}, ${z.PF?'even':'odd'}`]];
+ $('f').innerHTML=F.map(x=>`<div class="f ${z[x[0]]?'one':''}"><b>${x[0]} = ${z[x[0]]}</b>${x[1]}</div>`).join('');
+}
+document.onclick=e=>{const d=e.target.dataset;if(d&&d.op){op=d.op;draw()}if(d&&d.p){[,op,A,B]=PRE[d.p];draw()}};
+$('a').oninput=e=>{A=+e.target.value;draw()};$('b').oninput=e=>{B=+e.target.value;draw()};
+const typ=(id,f)=>$(id).oninput=e=>{const v=parseInt(e.target.value,16);if(!isNaN(v)){f(v&255);draw(id)}};typ('ah',v=>A=v);typ('bh',v=>B=v);draw();
+</script></body></html>

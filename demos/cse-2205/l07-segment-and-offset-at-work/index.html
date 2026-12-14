@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>From segment:offset to a physical address</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:100%;min-height:100vh;background:#f7f8fa;color:#1c2733;font:17px/1.4 system-ui,"Segoe UI",Helvetica,Arial,sans-serif;padding:20px 26px}
+h1{font-size:25px;margin-bottom:12px}
+.mono{font-family:Consolas,Menlo,"Courier New",monospace}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card{background:#fff;border:1px solid #d5dbe3;border-radius:12px;padding:12px 16px;margin-bottom:12px}
+button{font:600 17px system-ui,sans-serif;min-height:42px;padding:7px 15px;border-radius:9px;border:2px solid #1f5f8b;background:#fff;color:#1f5f8b;cursor:pointer}
+button.on,button.go{background:#1f5f8b;color:#fff}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #e0a030;outline-offset:2px}
+input[type=text]{font:600 20px Consolas,Menlo,monospace;height:42px;padding:0 10px;border:2px solid #93a1b1;border-radius:9px;background:#fff;color:#1c2733}
+input[type=range]{accent-color:#1f5f8b;height:34px}
+.muted{color:#56636f}.lab{font-size:15px;color:#56636f;font-weight:600}
+.two{display:grid;grid-template-columns:1.02fr .98fr;gap:12px}.card{margin-bottom:10px}
+.ctl{display:grid;grid-template-columns:84px 104px 1fr;gap:8px 10px;align-items:center}.ctl input[type=range]{width:100%}
+.add{font:700 27px/1.3 Consolas,Menlo,monospace;border-collapse:collapse}.add td{width:33px;text-align:center}.add .n{font:600 15px system-ui;width:auto;text-align:left;padding-right:14px;color:#56636f;white-space:nowrap}
+.seg{color:#1f5f8b}.off{color:#b4532a}.add tr:last-child td{border-top:3px solid #1c2733}
+#al{display:grid;grid-template-columns:1fr 1fr;gap:6px}#al button{min-height:36px;padding:3px 6px;font:600 17px Consolas,Menlo,monospace}
+svg{display:block;width:100%}svg text{font:600 14px system-ui,sans-serif;fill:#1c2733}
+#msg{font-size:17px}
+</style></head><body>
+<h1>From segment:offset to a physical address</h1>
+<div class="card ctl"><label class="lab" for="s">Segment</label><input type="text" id="s" maxlength="4" value="1234"><input type="range" id="sr" min="0" max="65535" aria-label="Segment">
+<label class="lab" for="o">Offset</label><input type="text" id="o" maxlength="4" value="0056"><input type="range" id="or" min="0" max="65535" aria-label="Offset"></div>
+<div class="two"><div class="card"><table class="add" id="add"></table></div><div class="card"><span class="lab">The same byte has <span id="cn"></span> names. Click one:</span><div id="al" style="margin-top:6px"></div></div></div>
+<div class="card"><svg viewBox="0 0 880 228" id="v" role="img" aria-label="The segment inside one megabyte of memory"></svg></div>
+<div class="row"><button id="p1">Offset + 10h</button><button id="p2">Segment + 1</button><button id="p3">Both: same byte</button><p id="msg" style="flex:1"></p></div>
+<script>
+
+// LOGIC
+const phys=(s,o)=>(s*16+o)%0x100000;                                        // the 8086 has 20 address lines: a carry out of bit 19 is lost
+function names(p){const hi=Math.floor(p/16),lo=Math.max(0,Math.ceil((p-0xFFFF)/16));return [lo,hi]}     // every segment from lo to hi reaches p (without wrap-around)
+const hex=(x,n)=>x.toString(16).toUpperCase().padStart(n,'0');
+// VIEW
+const $=i=>document.getElementById(i);let s=0x1234,o=0x56,say='';
+const num=id=>parseInt($(id).value.replace(/[^0-9a-f]/gi,'')||'0',16)&65535;
+function cells(t,c){return [...t].map(x=>`<td class="${c}">${x}</td>`).join('')}
+function draw(typing){
+ const raw=s*16+o,p=phys(s,o),wrap=raw>0xFFFFF;
+ if(!typing){$('s').value=hex(s,4);$('o').value=hex(o,4)}$('sr').value=s;$('or').value=o;
+ const w=t=>t.padStart(wrap?6:5,' ');
+ $('add').innerHTML=`<tr><td class="n">Segment × 10h</td>${cells(w(hex(s,4)+'0'),'seg')}</tr><tr><td class="n">+ Offset</td>${cells(w(hex(o,4)),'off')}</tr><tr><td class="n">Physical</td>${cells(w(hex(raw,5)),'')}</tr>`;
+ const [lo,hi]=names(p),cnt=hi-lo+1,pick=[...new Set([hi,hi-1,hi-2,hi-16,Math.round((lo+hi)/2),lo].filter(x=>x>=lo&&x<=hi))].slice(0,6);
+ $('cn').textContent=cnt.toLocaleString('en');$('al').innerHTML=pick.map(x=>`<button data-s="${x}" class="${x===s&&!wrap?'on':''}">${hex(x,4)}:${hex(p-16*x,4)}</button>`).join('');
+ // the whole megabyte, then a close look at 7 paragraphs around the byte
+ const X=a=>20+a/0x100000*840,a=s*16,e=Math.min(a+0xFFFF,0xFFFFF);let g=`<text x="20" y="16">All of memory, 1 MB</text><rect x="20" y="24" width="840" height="34" rx="5" fill="#e6ecf2"/><rect x="${X(a)}" y="24" width="${Math.max(3,X(e)-X(a))}" height="34" fill="#8db6d4"/>`;
+ if(a+0xFFFF>0xFFFFF)g+=`<rect x="20" y="24" width="${X(a+0xFFFF-0x100000)-20}" height="34" fill="#8db6d4"/>`;
+ g+=`<rect x="${X(p)-2}" y="18" width="4" height="46" fill="#b4532a"/>`;
+ for(let i=0;i<=16;i+=4)g+=`<text x="${X(i*65536)}" y="77" text-anchor="${i===0?'start':i===16?'end':'middle'}" style="font:13px Consolas,Menlo,monospace;fill:#56636f">${i===16?'FFFFF':hex(i*65536,5)}</text>`;
+ const p0=Math.max(0,Math.min((p>>4)-3,0xFFFF-6));g+=`<text x="20" y="104">Close look: one box = 16 bytes, and a new segment starts at every box</text>`;
+ for(let i=0;i<7;i++){const q=p0+i,x=20+i*120,inS=q>=s&&q<=s+4095||q+65536<=s+4095;g+=`<rect x="${x}" y="114" width="116" height="40" rx="6" fill="${inS?'#8db6d4':'#e6ecf2'}"/><text x="${x+58}" y="139" text-anchor="middle" style="font:700 17px Consolas,Menlo,monospace">${hex(q,4)}0</text><text x="${x+58}" y="171" text-anchor="middle" style="font-size:13px;fill:#56636f">segment ${hex(q,4)}h</text>`}
+ const bx=20+((p>>4)-p0)*120+4+(p%16)/15*108;g+=`<path d="M${bx} 154l-7 -11h14z" fill="#b4532a"/><path d="M${bx} 180v14" stroke="#b4532a" stroke-width="3"/><text x="${Math.min(655,Math.max(225,bx))}" y="212" text-anchor="middle" style="fill:#b4532a;font-size:16px">our byte: ${hex(p,5)}h, ${p%16} byte${p%16===1?'':'s'} into segment ${hex(p>>4,4)}h</text>`;
+ $('v').innerHTML=g;
+ $('msg').innerHTML=say||(wrap?`<b>Wrap-around:</b> the sum needs 21 bits. The 8086 drops the first digit and reaches ${hex(p,5)}h.`:`Segment ${hex(s,4)}h covers ${hex(a,5)}h to ${a+0xFFFF>0xFFFFF?'the top of memory, then starts again at 00000h':hex(a+0xFFFF,5)+'h'}.`);say=''}
+$('s').oninput=()=>{s=num('s');draw(true)};$('o').oninput=()=>{o=num('o');draw(true)};$('s').onchange=$('o').onchange=()=>draw();
+$('sr').oninput=()=>{s=+$('sr').value;draw()};$('or').oninput=()=>{o=+$('or').value;draw()};
+$('al').onclick=e=>{const x=e.target.dataset.s;if(x!==undefined){const p=phys(s,o);s=+x;o=p-16*s;say='Another name, the same byte: the physical address did not change.';draw()}};
+$('p1').onclick=()=>{o=(o+16)&65535;say=o<16?'The offset went past FFFFh and started again at the bottom of the segment.':'16 bytes further in the same segment.';draw()};
+$('p2').onclick=()=>{s=(s+1)&65535;say='The next segment starts 16 bytes later, so the address grows by 10h.';draw()};
+$('p3').onclick=()=>{if(o<16){say='The offset is too small to take 10h away.'}else{s=(s+1)&65535;o-=16;say='Segment + 1 and offset − 10h cancel: the same byte.'}draw()};draw();
+</script></body></html>

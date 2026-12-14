@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CMP AL, BL: which jumps are taken?</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:100%;min-height:100vh;background:#f7f8fa;color:#1c2733;font:17px/1.4 system-ui,"Segoe UI",Helvetica,Arial,sans-serif;padding:22px 26px}
+h1{font-size:25px;margin-bottom:12px}
+.mono{font-family:Consolas,Menlo,"Courier New",monospace}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.card{background:#fff;border:1px solid #d5dbe3;border-radius:12px;padding:14px 16px}
+button{font:600 17px system-ui,sans-serif;min-height:44px;padding:8px 16px;border-radius:9px;border:2px solid #1f5f8b;background:#fff;color:#1f5f8b;cursor:pointer}
+button.on,button.go{background:#1f5f8b;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #e0a030;outline-offset:2px}
+input[type=text]{font:600 20px Consolas,Menlo,monospace;height:44px;padding:0 10px;border:2px solid #93a1b1;border-radius:9px;background:#fff;color:#1c2733}
+input[type=range]{accent-color:#1f5f8b;height:34px}
+.muted{color:#56636f}
+.lab{font-size:15px;color:#56636f;font-weight:600}
+
+.sl{display:grid;grid-template-columns:34px 1fr 86px;gap:12px;align-items:center}
+.sl b{font:700 24px Consolas,Menlo,monospace}.sl input[type=text]{width:86px;text-align:center}
+svg{display:block;width:100%;height:208px}svg text{font:15px system-ui,sans-serif;fill:#56636f}
+.fl span{font:700 20px Consolas,Menlo,monospace;background:#e6ecf2;border-radius:8px;padding:5px 12px}.fl .one{background:#1c2733;color:#fff}
+.jg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}.jg .card{padding:10px 14px}.jg h2{font-size:17px;margin-bottom:6px}
+.j{display:flex;justify-content:space-between;align-items:center;border-radius:8px;padding:4px 10px;margin-top:5px;background:#eef1f4;color:#56636f;font-size:16px}
+.j b{font:700 18px Consolas,Menlo,monospace}.j.y{background:#1f5f8b;color:#fff}
+#pre button{font-size:15px;padding:6px 10px;min-height:40px}
+</style></head><body>
+<h1>CMP AL, BL: which jumps are taken?</h1>
+<div class="card"><div class="row" id="pre" style="gap:8px;margin-bottom:6px"></div>
+<div class="sl"><b>AL</b><input type="range" id="a" max="255" aria-label="AL"><input type="text" id="ah" maxlength="2" aria-label="AL in hex"></div>
+<div class="sl"><b>BL</b><input type="range" id="b" max="255" aria-label="BL"><input type="text" id="bh" maxlength="2" aria-label="BL in hex"></div></div>
+<svg id="n" viewBox="0 0 908 208"></svg>
+<div class="row fl" id="f"></div><div class="jg" id="j"></div>
+<script>
+// LOGIC
+function cmp(a,b){const r=(a-b)&255;return {r,CF:a<b?1:0,ZF:r===0?1:0,SF:r>>7,OF:((a^b)&(a^r))>>7&1}}
+const J={ // condition on the flags, its meaning
+Unsigned:[['JA','above',f=>!f.CF&&!f.ZF],['JAE','above or equal',f=>!f.CF],['JB','below',f=>!!f.CF],['JBE','below or equal',f=>!!(f.CF|f.ZF)]],
+Signed:[['JG','greater',f=>!f.ZF&&f.SF===f.OF],['JGE','greater or equal',f=>f.SF===f.OF],['JL','less',f=>f.SF!==f.OF],['JLE','less or equal',f=>!!f.ZF||f.SF!==f.OF]],
+Equality:[['JE','equal',f=>!!f.ZF],['JNE','not equal',f=>!f.ZF]]};
+const sg=x=>x>127?x-256:x,hx=x=>x.toString(16).toUpperCase().padStart(2,'0');
+// VIEW
+const $=i=>document.getElementById(i);let A=0x64,B=0x9C;const mi=v=>v<0?'−'+-v:''+v;
+const PRE=[[0x64,0x9C],[0xFF,0x01],[0x05,0x07],[0x41,0x41],[0x90,0xF0]];
+$('pre').innerHTML='<span class="lab">Try</span>'+PRE.map((p,i)=>`<button data-p="${i}" class="mono">${hx(p[0])}h, ${hx(p[1])}h</button>`).join('');
+function axis(y,lo,hi,name,a,b){
+ const X=v=>150+(v-lo)/(hi-lo)*730;let h=`<text x="0" y="${y+5}" style="font-weight:700;fill:#1c2733">${name}</text><line x1="150" x2="880" y1="${y}" y2="${y}" stroke="#93a1b1" stroke-width="4" stroke-linecap="round"/><text x="150" y="${y+27}" text-anchor="middle">${mi(lo)}</text><text x="880" y="${y+27}" text-anchor="middle">${hi}</text>`;
+ for(const [v,n,c,up] of [[a,'AL','#1f5f8b',1],[b,'BL','#b4532a',0]]){const x=X(v),at=x>835?'end':x<195?'start':'middle';h+=`<circle cx="${x}" cy="${y}" r="10" fill="${c}"/><text x="${x+(at==='end'?10:at==='start'?-10:0)}" y="${up?y-17:y+(x<195||x>835?46:30)}" text-anchor="${at}" style="font-size:17px;font-weight:700;fill:${c}">${n} = ${mi(v)}</text>`}
+ return h;
+}
+function draw(typing){
+ const f=cmp(A,B);$('a').value=A;$('b').value=B;if(typing!=='ah')$('ah').value=hx(A);if(typing!=='bh')$('bh').value=hx(B);
+ $('n').innerHTML=axis(34,0,255,'Read as unsigned',A,B)+axis(140,-128,127,'Read as signed',sg(A),sg(B));
+ $('f').innerHTML=`<b>AL \u2212 BL = ${hx(f.r)}h</b>`+['CF','ZF','SF','OF'].map(k=>`<span class="${f[k]?'one':''}">${k}=${f[k]}</span>`).join('');
+ $('j').innerHTML=Object.entries(J).map(([t,l])=>`<div class="card"><h2>${t}</h2>${l.map(x=>`<div class="j ${x[2](f)?'y':''}"><b>${x[0]}</b><span>${x[1]}${x[2](f)?' \u2713':''}</span></div>`).join('')}</div>`).join('');
+}
+$('pre').onclick=e=>{const p=e.target.dataset.p;if(p){[A,B]=PRE[p];draw()}};
+$('a').oninput=e=>{A=+e.target.value;draw()};$('b').oninput=e=>{B=+e.target.value;draw()};
+const typ=(id,f)=>$(id).oninput=e=>{const v=parseInt(e.target.value,16);if(!isNaN(v)){f(v&255);draw(id)}};typ('ah',v=>A=v);typ('bh',v=>B=v);draw();
+</script></body></html>

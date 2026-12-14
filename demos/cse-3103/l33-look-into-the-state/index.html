@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Storage in the state and tracks</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f9;color:#222a3a;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 16px}
+.b{background:#fff;border:1px solid #d6d9e2;border-radius:10px;padding:12px 14px;margin-bottom:12px}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px system-ui;padding:8px 13px;border:2px solid #2d3a5c;border-radius:8px;background:#fff;color:#2d3a5c;cursor:pointer}button.k{background:#2d3a5c;color:#fff}
+input{font:600 18px ui-monospace,Menlo,monospace;border:2px solid #9aa3b8;border-radius:8px;padding:6px 8px;background:#fff;color:#222a3a}
+#t{position:relative;height:300px}.c{position:absolute;border:1px solid #8a93a6;display:flex;align-items:center;justify-content:center;font:700 25px ui-monospace,Menlo,monospace;background:#fff;height:50px}.c.h{background:#f3c766}.c.z{color:#c3c9d6}.lab{position:absolute;left:0;width:128px;text-align:right;font-size:16px;color:#5a6478}
+#st2{position:absolute;display:flex}#st2 span{background:#2d3a5c;color:#fff;font:700 19px ui-monospace,Menlo,monospace;padding:9px 14px;border-right:2px solid #fff}#st2 span:first-child{border-radius:9px 0 0 9px}#st2 span:last-child{border-radius:0 9px 9px 0;border:0;background:#8a5a16}
+.ok{color:#1d7a46;font-weight:700}.no{color:#b3261e;font-weight:700}.m{font-family:ui-monospace,Menlo,monospace;font-weight:600}
+</style></head><body>
+<div class="b r"><button id="m1">Add two numbers</button><button id="m2">Compare w c w</button><span id="inp" class="r"></span></div>
+<div class="b"><div id="t"></div></div>
+<div class="b" style="height:176px"><div id="say" style="font-size:19px"></div><div id="why" style="margin-top:10px;color:#4a5468"></div></div>
+<div class="r"><button id="run" class="k">Run</button><button id="st">Step</button><button id="bk">Back</button><button id="rs">Start again</button><span id="n" style="color:#5a6478"></span></div><script>
+/*LOGIC*/
+// a state is [control, data]; a cell is an array of tracks; 'B' is the blank
+function adder(a, b) { const n = Math.max(a.length, b.length), A = a.padStart(n, 'B'), B = b.padStart(n, 'B'), t = {}; for (let i = 0; i < n; i++) t[i] = [A[i], B[i], 'B']; return {s: ['add', 0], h: n - 1, t}; }
+function addStep(M) { if (M.s[0] === 'done') return null; const [x, y] = M.t[M.h] || ['B', 'B', 'B'], c = M.s[1], blank = x === 'B' && y === 'B'; if (blank && !c) return {s: ['done', '–'], h: M.h + 1, t: M.t, say: 'Both tracks are blank and the carry is 0: finished.'};
+  const v = (+x || 0) + (+y || 0) + c, d = v % 2, e = v >> 1; return {s: ['add', e], h: M.h - 1, t: {...M.t, [M.h]: [x, y, String(d)]}, say: `${x === 'B' ? 0 : x} + ${y === 'B' ? 0 : y} + carry ${c} = ${v}: write ${d} on track 3, keep carry ${e} in the state, go left.`}; }
+const copy = w => ({s: ['take', '–'], h: 0, t: Object.fromEntries([...w].map((c, i) => [i, ['B', c]]))});
+function copyStep(M) { const [q, a] = M.s, [k, x] = M.t[M.h] || ['B', 'B'], put = (k2, s, d, say) => ({s, h: M.h + d, t: x === 'B' ? M.t : {...M.t, [M.h]: [k2, x]}, say}), bit = x === '0' || x === '1', C = k === '✓';
+  if (q === 'take') { if (bit && !C) return put('✓', ['find', x], 1, `Take ${x} into the state, check it off, look for c.`); if (x === 'c') return put(k, ['all', '–'], 1, 'Nothing left on this side of c. Are all symbols on the other side checked?'); }
+  if (q === 'find') { if (bit) return put(k, M.s, 1, `Go right to c and remember ${a}.`); if (x === 'c') return put(k, ['match', a], 1, 'Here is c. Now the first unchecked symbol.'); }
+  if (q === 'match') { if (bit && C) return put(k, M.s, 1, 'Already checked: go on.'); if (x === a) return put('✓', ['back', '–'], -1, `It is ${a}, as remembered: check it off and go back.`); }
+  if (q === 'back') { if (bit && C) return put(k, M.s, -1, 'Back over the checked symbols to c.'); if (x === 'c') return put(k, ['left', '–'], -1, 'c: now back to the last checked symbol of the left word.'); }
+  if (q === 'left') { if (bit && !C) return put(k, M.s, -1, 'Unchecked: go on to the left.'); if (bit) return put(k, ['take', '–'], 1, 'Checked: the next symbol to take is one to the right.'); }
+  if (q === 'all') { if (bit && C) return put(k, M.s, 1, 'Checked: go on.'); if (x === 'B') return {s: ['yes', '–'], h: M.h + 1, t: M.t, say: 'Blank: every symbol had its partner.'}; }
+  return null; }
+function run(M, f) { const o = [M]; while (o.length < 3000) { const n = f(o[o.length - 1]); if (!n) break; o.push(n); } return o; }
+/*END*/
+const $ = i => document.getElementById(i); let mode = 1, A = '1011', B = '110', W = '011c011', R, k = 0, timer = 0;
+const stop = () => { clearInterval(timer); timer = 0; $('run').textContent = 'Run'; };
+function load(k0) { stop(); R = mode === 1 ? run(adder(A || '0', B || '0'), addStep) : run(copy(W), copyStep); k = k0 || 0; draw(); }
+function bar() { $('m1').className = mode === 1 ? 'k' : ''; $('m2').className = mode === 2 ? 'k' : ''; $('inp').innerHTML = mode === 1 ? `<input id="a" size="9" maxlength="9" value="${A}"> + <input id="b" size="9" maxlength="9" value="${B}">` : `<input id="w" size="14" maxlength="13" value="${W}">`;
+  if (mode === 1) { $('a').oninput = e => { A = e.target.value = e.target.value.replace(/[^01]/g, ''); load(); }; $('b').oninput = e => { B = e.target.value = e.target.value.replace(/[^01]/g, ''); load(); }; } else $('w').oninput = e => { W = e.target.value = e.target.value.replace(/[^01c]/g, ''); load(); }; }
+function draw() {
+  k = Math.max(0, Math.min(k, R.length - 1)); const s = R[k], T = mode === 1 ? 3 : 2, names = mode === 1 ? ['first number', 'second number', 'sum'] : ['check mark', 'symbol'], keys = Object.keys(R[R.length - 1].t).map(Number), lo = Math.min(...keys, ...R.map(x => x.h)), hi = Math.max(...keys, ...R.map(x => x.h)), w = Math.min(84, 780 / (hi - lo + 1)), top = 22; let h = '';
+  for (let r = 0; r < T; r++) { h += `<span class="lab" style="top:${top + r * 50 + 13}px">${names[r]}</span>`; for (let i = lo; i <= hi; i++) { const c = (s.t[i] || [])[r] ?? 'B'; h += `<div class="c ${i === s.h ? 'h' : ''} ${c === 'B' ? 'z' : ''}" style="left:${140 + (i - lo) * w}px;top:${top + r * 50}px;width:${w + 1}px">${c}</div>`; } }
+  const x = 140 + (s.h - lo + .5) * w, y = top + T * 50; $('t').innerHTML = h + `<div style="position:absolute;left:${x - 20}px;top:${y + 2}px;width:40px;text-align:center;font-size:26px;line-height:28px">▲</div><div id="st2" style="left:${Math.max(0, Math.min(720, x - 62))}px;top:${y + 34}px"><span>${s.s[0]}</span><span>${s.s[1]}</span></div>`;
+  const end = k === R.length - 1; $('say').innerHTML = k ? s.say : 'Press Run or Step.'; if (mode === 1) { const sum = keys.sort((p, q) => p - q).map(i => s.t[i]?.[2]).filter(c => c && c !== 'B').join(''); $('why').innerHTML = end ? `<span class="ok">Result on track 3: ${sum}, that is ${parseInt(A || '0', 2)} + ${parseInt(B || '0', 2)} = ${parseInt(sum || '0', 2)}.</span>` : 'State: [what to do, carry]. One bit of memory is enough for numbers of any length.'; }
+  else $('why').innerHTML = end ? s.s[0] === 'yes' ? '<span class="ok">Accepted: both words are the same.</span>' : `<span class="no">No move for the state [${s.s}] here: not accepted.</span>` : 'State: [what to do, symbol to look for]. The check marks are on their own track, so no symbol is lost.';
+  $('n').textContent = `Move ${k} of ${R.length - 1}`;
+}
+$('m1').onclick = () => { mode = 1; bar(); load(); }; $('m2').onclick = () => { mode = 2; bar(); load(); }; $('st').onclick = () => { stop(); k++; draw(); }; $('bk').onclick = () => { stop(); k--; draw(); }; $('rs').onclick = () => { stop(); k = 0; draw(); };
+$('run').onclick = () => { if (timer) return stop(); if (k >= R.length - 1) k = 0; $('run').textContent = 'Pause'; timer = setInterval(() => { k++; draw(); if (k >= R.length - 1) stop(); }, mode === 1 ? 700 : 260); }; bar(); load(3);
+</script></body></html>

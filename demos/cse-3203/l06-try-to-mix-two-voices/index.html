@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Three voices on one link: shift, add, filter, shift back</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:18px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:18px 24px;overflow:hidden}
+h1{font-size:25px;margin:0 0 10px}b{font-weight:650}
+button,select,input{font:inherit;font-size:17px;padding:7px 13px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+input[type=range]{padding:0;width:190px;accent-color:#24425f;vertical-align:middle;border:0}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:9px 14px;border-radius:0 8px 8px 0;min-height:48px;margin:10px 0 0}
+.say.bad{background:#fbe3df;border-color:#b3432f}.mut{color:#5d6b79}svg{display:block;background:#fff;border:1.5px solid #d5dbe1;border-radius:10px}svg text{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;fill:#1f2a37}
+label{white-space:nowrap}</style></head><body>
+<h1>Three voices on one link: shift, add, filter, shift back</h1>
+<div class="row"><label>Spacing of the carriers <input type="range" id="sp" min="3" max="6" step="0.5" value="5"> <b id="spv"></b></label>
+<label>Receiver: filter starts at <input type="range" id="rx" min="18" max="34" step="0.5" value="25"> <b id="rxv"></b></label></div>
+<div class="row"><span class="mut">Tune to</span><button id="t0">Voice A</button><button id="t1">Voice B</button><button id="t2">Voice C</button></div>
+<svg id="sv" width="912" height="440" viewBox="0 0 912 440"></svg>
+<p class="say" id="say"></p>
+<script>
+// Each voice is three tones [kHz, amplitude] inside 0-4 kHz. Single-sideband: a tone f goes to carrier + f on the link.
+const V=[[[0.5,1],[1.5,.6],[3.7,.45]],[[0.8,1],[2.2,.6],[3.8,.45]],[[0.4,1],[1.2,.6],[3.6,.45]]],W=4,F0=20,NAME=['A','B','C'],COL=['#2f6fa8','#c07a1f','#3d8a57'];
+const carrier=(i,sp)=>F0+i*sp;
+const link=sp=>V.flatMap((v,i)=>v.map(([f,a])=>({i,f:carrier(i,sp)+f,a})));
+// the filter passes F..F+4 kHz; the demodulator moves what is left down by F
+const heard=(F,sp)=>link(sp).filter(t=>t.f>=F-1e-9&&t.f<=F+W+1e-9).map(t=>({...t,f:+(t.f-F).toFixed(6)}));
+function judge(F,sp){const h=heard(F,sp),who=[...new Set(h.map(t=>t.i))],i=[0,1,2].find(k=>Math.abs(carrier(k,sp)-F)<1e-9);
+  const clean=i!==undefined&&who.length===1&&who[0]===i&&h.length===3;return{h,who,i,clean}}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i);
+function draw(){const sp=+$('sp').value,F=+$('rx').value,j=judge(F,sp);$('spv').textContent=sp+' kHz';$('rxv').textContent=F+' kHz';
+  const X=f=>30+(f-17)/(39-17)*860;let s='<text x="30" y="26" font-size="17" font-weight="650">On the link (frequency domain)</text>';
+  for(let i=0;i<3;i++){const c=carrier(i,sp);s+=`<rect x="${X(c)}" y="48" width="${X(c+W)-X(c)}" height="122" fill="${COL[i]}" opacity=".16" rx="5"/><text x="${X(c+W/2)}" y="64" font-size="15" text-anchor="middle">voice ${NAME[i]}</text>`}
+  link(sp).forEach(t=>{s+=`<line x1="${X(t.f)}" x2="${X(t.f)}" y1="170" y2="${170-t.a*92}" stroke="${COL[t.i]}" stroke-width="5"/>`});
+  s+=`<line x1="30" x2="890" y1="170" y2="170" stroke="#1f2a37" stroke-width="2"/>`;for(let f=18;f<=38;f+=2)s+=`<text x="${X(f)}" y="190" font-size="15" text-anchor="middle" fill="#5d6b79">${f}</text>`;
+  s+=`<text x="890" y="26" font-size="15" text-anchor="end" fill="#5d6b79">kHz</text><rect x="${X(F)}" y="38" width="${X(F+W)-X(F)}" height="136" fill="none" stroke="#b3432f" stroke-width="3" stroke-dasharray="8 5" rx="6"/>`;
+  const wave=(y,tones,t)=>{let p='';const top=2.1;for(let k=0;k<=600;k++){const u=k/600*4,v=tones.reduce((q,x)=>q+x.a*Math.sin(2*Math.PI*x.f*u),0);p+=`${170+k*1.2},${(y-v/top*42).toFixed(1)} `}
+    return `<line x1="170" x2="890" y1="${y}" y2="${y}" stroke="#cfd6dd"/><polyline points="${p}" fill="none" stroke="${t}" stroke-width="2.2"/>`};
+  const k=j.i===undefined?(j.who[0]??0):j.i;
+  s+=`<text x="20" y="250" font-size="16">Voice ${NAME[k]} as</text><text x="20" y="271" font-size="16">it was spoken</text>`+wave(258,V[k].map(([f,a])=>({f,a})),COL[k]);
+  s+=`<text x="20" y="352" font-size="16">What the</text><text x="20" y="373" font-size="16">receiver hears</text>`+wave(360,j.h,j.clean?COL[k]:'#b3432f');
+  s+='<text x="890" y="430" font-size="15" text-anchor="end" fill="#5d6b79">time, 4 ms</text>';$('sv').innerHTML=s;
+  const g=sp-W;let m=g>0?`Guard bands of ${g} kHz. `:g===0?'The channels touch: no guard band. ':`The channels overlap by ${-g} kHz. `;
+  if(j.clean)m+=`Filter at carrier ${NAME[k]}: only voice ${NAME[k]} passes, and it is moved back to 0–4 kHz unchanged.`;
+  else if(j.who.length>1)m+=`The filter lets ${j.who.length} voices through (${j.who.map(i=>NAME[i]).join(' and ')}): they can never be separated again.`;
+  else if(!j.h.length)m+='Nothing passes the filter: silence.';else if(j.i===undefined)m+=`The filter does not start at a carrier: voice ${NAME[k]} is ${j.h.length<3?'cut and ':''}moved to wrong frequencies.`;else m+='Part of the voice is missing.';
+  $('say').textContent=m;$('say').className='say'+(j.clean?'':' bad');for(let i=0;i<3;i++)$('t'+i).className=Math.abs(carrier(i,sp)-F)<1e-9?'on':'';}
+let sel=1;$('sp').oninput=()=>{if(sel!==null)$('rx').value=carrier(sel,+$('sp').value);draw()};$('rx').oninput=()=>{const i=[0,1,2].find(k=>carrier(k,+$('sp').value)===+$('rx').value);sel=i===undefined?null:i;draw()};
+for(let i=0;i<3;i++)$('t'+i).onclick=()=>{sel=i;$('rx').value=carrier(i,+$('sp').value);draw()};draw();
+}else module.exports={heard,judge,link};
+</script>
+</body></html>

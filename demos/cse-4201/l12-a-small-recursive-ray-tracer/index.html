@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Recursive ray tracing</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#F5F0E6;color:#141414;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:16px;display:flex;flex-direction:column;gap:10px}canvas{display:block;background:#fff;border:1px solid #DDD8CE;border-radius:8px;touch-action:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 16px/1 inherit;font-family:inherit;padding:10px 14px;border:1.5px solid #141414;border-radius:8px;background:#fff;color:#141414;cursor:pointer}
+button.on{background:#141414;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #A8842A;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:46px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:150px;height:26px;accent-color:#A8842A;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#A8842A}
+.box{background:#fff;border:1px solid #DDD8CE;border-radius:8px;padding:10px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}b.a{color:#A8842A}.k{font-weight:700}
+
+input[type=range]{width:150px}</style></head><body>
+<div class="row" style="align-items:stretch"><canvas id="c" width="560" height="420"></canvas><div class="box mono grow" id="tree" style="overflow:hidden;font-size:15px;padding:10px;line-height:1.5"></div></div>
+<div class="row"><label>Depth <input type="range" id="d" min="1" max="6" step="1" value="4"><output id="d_o"></output></label><label><span>Shiny <i>k</i><sub>r</sub></span> <input type="range" id="kr" min="0" max="1" step="0.05" value="0.5"><output id="kr_o"></output></label><label><span>Glass <i>k</i><sub>t</sub></span> <input type="range" id="kt" min="0" max="1" step="0.05" value="0.85"><output id="kt_o"></output></label></div>
+<div class="row"><label>Refraction index <input type="range" id="ior" min="1" max="2" step="0.05" value="1.5"><output id="ior_o"></output></label><label><input type="checkbox" id="sh" checked>Shadow rays</label><label><input type="checkbox" id="gl" checked>Glass sphere</label></div><div class="row"><label>Light left or right <input type="range" id="lx" min="-6" max="6" step="0.5" value="-4"><output id="lx_o"></output></label></div>
+<div class="box grow" id="info"></div>
+<script id="logic">
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],add=(a,b,k=1)=>[a[0]+k*b[0],a[1]+k*b[1],a[2]+k*b[2]],unit=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)};
+const reflect=(d,n)=>add(d,n,-2*dot(d,n));
+function refract(d,n,eta){const c=-dot(d,n),k=1-eta*eta*(1-c*c);return k<0?null:add(d.map(x=>x*eta),n,eta*c-Math.sqrt(k))}
+function hitSphere(o,d,s){const m=add(s.c,o,-1),b=dot(m,d),D=b*b-dot(m,m)+s.r*s.r;if(D<0)return Infinity;const q=Math.sqrt(D);return b-q>1e-4?b-q:b+q>1e-4?b+q:Infinity}
+const SC={S:[{n:'red shiny',c:[-1.35,1,5.2],r:1,col:[.85,.25,.2],mir:1},{n:'glass',c:[.55,.75,3.6],r:.75,col:[.9,.95,1],glass:1},{n:'blue shiny',c:[1.7,1.2,6.2],r:1.2,col:[.2,.4,.85],mir:1}]};let rays=0;
+function nearest(o,d,S){let t=Infinity,h=null;for(const s of S){const k=hitSphere(o,d,s);if(k<t){t=k;h=s}}if(d[1]<-1e-6){const k=-o[1]/d[1];if(k>1e-4&&k<t&&k<60){t=k;h={n:'floor',floor:1}}}return{t,h}}
+// rayTrace(ray, depth): local contribution; if depth > 1 add kr * reflected and kt * transmitted
+function trace(o,d,depth,P,log,lv=0,kind='primary'){rays++;const{t,h}=nearest(o,d,P.S);if(log)log.push('  '.repeat(lv)+kind+' → '+(h?h.n:'background'));
+  if(!h){const k=.5+.5*d[1];return[.62+.2*(1-k),.74+.14*(1-k),.9]}
+  const p=add(o,d,t);let N=h.floor?[0,1,0]:p.map((x,i)=>(x-h.c[i])/h.r);const inside=dot(N,d)>0;if(inside)N=N.map(x=>-x);
+  const col=h.floor?((Math.floor(p[0])+Math.floor(p[2]))&1?[.85,.82,.76]:[.35,.3,.27]):h.col,Lv=add(P.light,p,-1),dl=Math.hypot(...Lv),L=Lv.map(x=>x/dl);let lit=inside?0:1;
+  if(P.sh&&!inside){rays++;for(const s of P.S)if(!s.glass&&hitSphere(add(p,N,1e-3),L,s)<dl)lit=0;if(log)log.push('  '.repeat(lv+1)+'shadow → '+(lit?'light reached':'blocked'))}
+  const nl=Math.max(0,dot(N,L)),q=h.glass?.1:h.mir?1-P.kr*.6:1;let out=col.map(c=>c*q*(.2+lit*.8*nl));if(nl>0&&lit&&!h.floor){const sp=.6*Math.pow(Math.max(0,dot(reflect(d,N),L)),40);out=out.map(c=>c+sp)}
+  if(depth>1){const kr=h.glass?.1:h.mir?P.kr:0,kt=h.glass?P.kt:0;if(kr>0)out=add(out,trace(add(p,N,1e-3),reflect(d,N),depth-1,P,log,lv+1,'reflected'),kr);if(kt>0){const tr=refract(d,N,inside?P.ior:1/P.ior);if(tr)out=add(out,trace(add(p,N,-1e-3),tr,depth-1,P,log,lv+1,'transmitted'),kt);else if(log)log.push('  '.repeat(lv+1)+'total reflection')}}return out}
+const EYE=[0,1.6,-2];const ray=(x,y)=>unit([(x-280)/420,(150-y)/420-.02,1]);
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#141414',ACC='#A8842A',RULE='#DDD8CE';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+
+const cv=$('c'),g=cv.getContext('2d');let pt=[300,200],im;
+const par=()=>({S:SC.S.filter(s=>$('gl').checked||!s.glass),light:[+$('lx').value,6,-1],sh:$('sh').checked,ior:+$('ior').value,kr:+$('kr').value,kt:+$('kt').value});
+function mark(){g.putImageData(im,0,0);g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.arc(...pt,8,0,7);g.stroke();g.strokeStyle='#D0021B';g.lineWidth=3;g.stroke();const log=[];trace(EYE,ray(...pt),+$('d').value,par(),log);$('tree').innerHTML='<b>Ray tree of the marked pixel</b>\n';$('tree').append(log.slice(0,17).join('\n')+(log.length>17?`\n… ${log.length-17} more`:''))}
+let job=0;function draw(){const P=par(),D=+$('d').value,W=560,H=420,me=++job;rays=0;im=g.createImageData(W,H);let n=0;for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=trace(EYE,ray(x+.5,y+.5),D,P),o=4*(y*W+x);for(let k=0;k<3;k++)im.data[o+k]=255*Math.pow(Math.min(1,Math.max(0,c[k])),1/1.3);im.data[o+3]=255}const r=rays;mark();
+  $('info').innerHTML=`<b>${r.toLocaleString('en')} rays</b> for ${(W*H).toLocaleString('en')} pixels: ${(r/W/H).toFixed(2)} a pixel. Depth 1 gives the local contribution only. A ray needs depth 3 to come out of the glass. Click the picture to see another pixel's rays.`}
+cv.onpointerdown=e=>{const r=cv.getBoundingClientRect();pt=[(e.clientX-r.left)*560/r.width,(e.clientY-r.top)*420/r.height];mark()};['sh','gl'].forEach(i=>$(i).onchange=draw);bind(['d','kr','kt','ior','lx'],()=>{cancelAnimationFrame(bind.q);bind.q=requestAnimationFrame(draw)});draw();
+</script></body></html>

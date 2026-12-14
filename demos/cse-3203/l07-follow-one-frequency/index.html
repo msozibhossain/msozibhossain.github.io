@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>From 3 kHz to 400 THz: how does this wave travel?</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:18px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:18px 24px;overflow:hidden}
+h1{font-size:25px;margin:0 0 10px}b{font-weight:650}
+button,select,input{font:inherit;font-size:17px;padding:7px 13px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+input[type=range]{padding:0;width:190px;accent-color:#24425f;vertical-align:middle;border:0}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:9px 14px;border-radius:0 8px 8px 0;min-height:48px;margin:10px 0 0}
+.say.bad{background:#fbe3df;border-color:#b3432f}.mut{color:#5d6b79}svg{display:block;background:#fff;border:1.5px solid #d5dbe1;border-radius:10px}svg text{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;fill:#1f2a37}
+label{white-space:nowrap}</style></head><body>
+<h1>From 3 kHz to 400 THz: how does this wave travel?</h1>
+<div class="row"><label>Frequency <input type="range" id="f" min="0" max="1" step="0.001" style="width:430px"> <b id="fv"></b></label></div>
+<div class="row" id="pre"></div>
+<div class="row"><label>Towers <input type="range" id="h" min="5" max="150" step="5" value="50"> <b id="hv"></b></label><label>Distance <input type="range" id="d" min="5" max="200" step="5" value="40"> <b id="dv"></b></label></div>
+<svg id="sv" width="912" height="396" viewBox="0 0 912 396"></svg>
+<p class="say" id="say"></p>
+<script>
+const LO=3e3,HI=4e14,BAND=[[3e3,'VLF'],[3e4,'LF'],[3e5,'MF'],[3e6,'HF'],[3e7,'VHF'],[3e8,'UHF'],[3e9,'SHF'],[3e10,'EHF'],[3e11,'infrared']];
+const band=f=>BAND.filter(b=>f>=b[0]*(1-1e-9)).pop()[1],group=f=>f<1e9?'radio wave':f<3e11?'microwave':'infrared',mode=f=>f>=3e11?'room':f<2e6?'ground':f<=3e7?'sky':'sight',lambda=f=>3e8/f;
+const reach=h=>4.12*2*Math.sqrt(h);                                    // km, two equal towers of h metres, radio horizon (4/3 earth)
+const loss=(f,km)=>32.45+20*Math.log10(f/1e6)+20*Math.log10(km);       // dB, free space
+function eng(v,u){const p=[[1e12,'T'],[1e9,'G'],[1e6,'M'],[1e3,'k'],[1,''],[1e-2,'c'],[1e-3,'m'],[1e-6,'µ'],[1e-9,'n']].filter(q=>(q[1]!=='c'||u==='m')&&(u==='m'?q[0]<=1e3:true));const q=p.find(q=>v>=q[0]*.9995)||p[p.length-1];return (+(v/q[0]).toPrecision(3))+' '+q[1]+u}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),F=x=>LO*Math.pow(HI/LO,x),X=f=>Math.log(f/LO)/Math.log(HI/LO);let exact=1e8;
+const P=[['AM radio',1e6],['Short wave',1e7],['FM radio',1e8],['Mobile 4G',1.8e9],['Wi-Fi',2.4e9],['Satellite TV',1.2e10],['TV remote',3.2e14]];
+P.forEach(([n,f])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{exact=f;$('f').value=X(f);draw()};$('pre').append(b)});
+function draw(){const f=exact,h=+$('h').value,d=+$('d').value,m=mode(f),R=reach(h);$('fv').textContent=eng(f,'Hz');$('hv').textContent=h+' m';$('dv').textContent=d+' km';[...$('pre').children].forEach((b,i)=>b.className=Math.abs(P[i][1]/f-1)<1e-6?'on':'');
+  const ok=m==='room'?false:m==='sight'?d<=R:true,g=x=>(m==='sight'?178:232)+((x-300)/280)**2*(m==='sight'?Math.min(70,16+d*.34):42);let s='';
+  if(m==='room'){s+='<rect x="90" y="30" width="420" height="200" fill="#fdf8ea" stroke="#5d6b79" stroke-width="6"/><rect x="130" y="130" width="34" height="80" rx="6" fill="#24425f"/><rect x="420" y="80" width="18" height="110" fill="#24425f"/><polyline points="166,146 418,128" stroke="#c0531f" stroke-width="4" fill="none" stroke-dasharray="10 7"/><text x="300" y="60" font-size="16" text-anchor="middle">stops at the wall</text>'}
+  else{let p='';for(let x=20;x<=580;x+=10)p+=`${x},${g(x).toFixed(1)} `;s+=`<polygon points="${p}580,340 20,340" fill="#cfe3d2"/>`;const x1=70,x2=530,t=m==='sight'?18+h*.42:40,y1=g(x1)-t,y2=g(x2)-t;
+    if(m==='sky')s+='<path d="M20 44 Q300 4 580 44" fill="none" stroke="#b9a7cf" stroke-width="16"/><text x="110" y="68" font-size="15" text-anchor="middle">ionosphere</text>';
+    s+=`<line x1="${x1}" x2="${x1}" y1="${y1}" y2="${g(x1)}" stroke="#24425f" stroke-width="5"/><line x1="${x2}" x2="${x2}" y1="${y2}" y2="${g(x2)}" stroke="#24425f" stroke-width="5"/>`;
+    if(m==='ground'){let q='';for(let x=x1;x<=x2;x+=10)q+=`${x},${(g(x)-34).toFixed(1)} `;s+=`<polyline points="${q}" fill="none" stroke="#c0531f" stroke-width="4"/>`}
+    if(m==='sky')s+=`<polyline points="${x1},${y1} 300,30 ${x2},${y2}" fill="none" stroke="#c0531f" stroke-width="4"/>`;
+    if(m==='sight')s+=ok?`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#c0531f" stroke-width="4"/>`:`<line x1="${x1}" y1="${y1}" x2="262" y2="${g(262)-2}" stroke="#b3432f" stroke-width="4" stroke-dasharray="9 6"/><text x="300" y="${g(300)-22}" font-size="30" text-anchor="middle" style="fill:#b3432f">×</text>`;
+    s+='<text x="300" y="322" font-size="15" text-anchor="middle">earth (not to scale)</text>'}
+  const row=(i,a,b)=>`<text x="612" y="${40+i*62}" font-size="15" fill="#5d6b79">${a}</text><text x="612" y="${62+i*62}" font-size="18" font-weight="650">${b}</text>`;
+  s+=row(0,'Group, band',group(f)+(f<3e11?', '+band(f):''))+row(1,'Wavelength λ',eng(lambda(f),'m'))+row(2,'Quarter-wave antenna, λ/4',f<3e11?eng(lambda(f)/4,'m'):'not used: an LED')+row(3,'Propagation',{ground:'ground: follows the earth',sky:'sky: reflected back',sight:'line of sight',room:'line of sight, one room'}[m])+row(4,`Free-space loss over ${d} km`,m==='sight'?loss(f,d).toFixed(0)+' dB':'this formula does not apply')+row(5,`Line of sight of two ${h} m towers`,R.toFixed(0)+' km');
+  $('sv').innerHTML=s;$('say').textContent=m==='room'?'Infrared cannot pass a wall: short range, but no interference from the next room.':m==='ground'?'Low frequencies hug the earth. The antenna is long and the band is narrow, but the wave goes far and passes walls.':m==='sky'?'Waves of 2 to 30 MHz come back from the ionosphere: very far with little power, but the quality changes with the hour.':ok?`The antennas see each other: ${d} km is within the ${R.toFixed(0)} km that these towers allow.`:`The earth is in the way: at ${d} km the towers are too low. Make them higher, or add a repeater.`;
+  $('say').className='say'+(m==='room'||ok?'':' bad')}
+$('f').oninput=()=>{exact=F(+$('f').value);draw()};['h','d'].forEach(i=>$(i).oninput=draw);$('f').value=X(exact);draw();
+}else module.exports={band,group,mode,lambda,reach,loss,eng};
+</script>
+</body></html>

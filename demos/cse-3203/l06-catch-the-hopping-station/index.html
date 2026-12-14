@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Hop, and let the jammer miss</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:18px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:18px 24px;overflow:hidden}
+h1{font-size:25px;margin:0 0 10px}b{font-weight:650}
+button,select,input{font:inherit;font-size:17px;padding:7px 13px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+input[type=range]{padding:0;width:190px;accent-color:#24425f;vertical-align:middle;border:0}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:9px 14px;border-radius:0 8px 8px 0;min-height:48px;margin:10px 0 0}
+.say.bad{background:#fbe3df;border-color:#b3432f}.mut{color:#5d6b79}svg{display:block;background:#fff;border:1.5px solid #d5dbe1;border-radius:10px}svg text{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;fill:#1f2a37}
+label{white-space:nowrap}</style></head><body>
+<h1>Hop, and let the jammer miss</h1>
+<div class="row"><label>Stations <select id="n"><option selected>1</option><option>2</option><option>3</option><option>4</option></select></label>
+<label>Hopping <select id="hop"><option value="1" selected>on</option><option value="0">off (fixed carrier)</option></select></label>
+<label>Jammer <select id="jam"><option value="none">none</option><option value="fixed" selected>noise on one channel</option><option value="late">copies station 1, one hop late</option></select></label></div>
+<div class="row"><label>Jammed channel <input type="range" id="jc" min="1" max="8" value="5"> <b id="jcv"></b></label><button id="code">New spreading code</button></div>
+<svg id="sv" width="912" height="452" viewBox="0 0 912 452"></svg>
+<p class="say" id="say"></p>
+<script>
+const M=8,P=16;
+// a code is an order of the 8 channels, repeated; station s uses the same order moved by 2s channels, so two stations never meet
+function code(seed){let r=seed*7919+31;const rnd=()=>(r=(r*16807)%2147483647)/2147483647,a=[1,2,3,4,5,6,7,8];for(let i=7;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const channel=(c,s,t,hop)=>(c[hop?t%M:0]-1+2*s)%M+1;
+const jammed=(c,kind,jc,t,hop)=>kind==='none'?0:kind==='fixed'?jc:t?channel(c,0,t-1,hop):0;
+function lost(c,s,kind,jc,hop){let k=0;for(let t=0;t<P;t++)k+=channel(c,s,t,hop)===jammed(c,kind,jc,t,hop);return k}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i),COL=['#2f6fa8','#c07a1f','#3d8a57','#7a4b94'];let seed=2;
+function draw(){const c=code(seed),n=+$('n').value,hop=$('hop').value==='1',kind=$('jam').value,jc=+$('jc').value,x0=112,w=49,h=46,Y=ch=>36+(M-ch)*h;$('jcv').textContent=jc;$('jc').disabled=kind!=='fixed';let s='';
+  for(let ch=1;ch<=M;ch++)s+=`<text x="100" y="${Y(ch)+29}" font-size="15" text-anchor="end">channel ${ch}</text>`;
+  for(let t=0;t<P;t++){s+=`<text x="${x0+t*w+w/2}" y="424" font-size="15" text-anchor="middle" fill="#5d6b79">${t+1}</text>`;for(let ch=1;ch<=M;ch++)s+=`<rect x="${x0+t*w}" y="${Y(ch)}" width="${w}" height="${h}" fill="none" stroke="#e0e5ea"/>`;
+    const j=jammed(c,kind,jc,t,hop);if(j)s+=`<rect x="${x0+t*w}" y="${Y(j)}" width="${w}" height="${h}" fill="#f2b8ae"/>`;
+    for(let u=0;u<n;u++){const ch=channel(c,u,t,hop),hit=ch===j;s+=`<rect x="${x0+t*w+4}" y="${Y(ch)+6}" width="${w-8}" height="${h-12}" rx="5" fill="${hit?'#b3432f':COL[u]}"/><text x="${x0+t*w+w/2}" y="${Y(ch)+29}" font-size="17" text-anchor="middle" style="fill:#fff;font-weight:700">${hit?'×':u+1}</text>`}}
+  s+=`<line x1="${x0+8*w}" x2="${x0+8*w}" y1="30" y2="408" stroke="#1f2a37" stroke-width="2" stroke-dasharray="6 5"/><text x="${x0+4*w}" y="24" font-size="15" text-anchor="middle">cycle 1</text><text x="${x0+12*w}" y="24" font-size="15" text-anchor="middle">cycle 2: the code repeats</text><text x="${x0}" y="444" font-size="15" fill="#5d6b79">hop period</text>`;
+  $('sv').innerHTML=s;const k=lost(c,0,kind,jc,hop),pc=(100*k/P).toFixed(1).replace('.0','');
+  let m=`Code of station 1: ${hop?c.join(' '):c[0]+' all the time'}. `;m+=kind==='none'?'No jammer: nothing is lost.':k?`Station 1 loses ${k} of ${P} hop periods (${pc}%). `:'The jammer hits nothing of station 1. ';
+  if(kind==='fixed'&&hop)m+='One channel of eight costs one hop in eight; an error-correcting code can repair that.';if(!hop&&k>4)m+='Without hopping the whole message is gone.';if(kind==='late'&&hop&&!k)m+='By the time the enemy listens and answers, the signal is on another channel.';if(n>1&&hop)m+=` ${n} stations share the band without meeting.`;
+  $('say').textContent=m;$('say').className='say'+(k>4?' bad':'')}
+['n','hop','jam','jc'].forEach(i=>$(i).oninput=draw);$('code').onclick=()=>{seed++;draw()};draw();
+}else module.exports={code,channel,jammed,lost,M,P};
+</script>
+</body></html>

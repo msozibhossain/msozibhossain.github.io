@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Parallel and perspective projection</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#FBF5F3;color:#581C32;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:16px;display:flex;flex-direction:column;gap:10px}canvas{display:block;background:#fff;border:1px solid #EBDDE1;border-radius:8px;touch-action:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 16px/1 inherit;font-family:inherit;padding:10px 14px;border:1.5px solid #581C32;border-radius:8px;background:#fff;color:#581C32;cursor:pointer}
+button.on{background:#581C32;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #B76E79;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:46px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:150px;height:26px;accent-color:#B76E79;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#B76E79}
+.box{background:#fff;border:1px solid #EBDDE1;border-radius:8px;padding:10px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}b.a{color:#B76E79}.k{font-weight:700}
+
+button{padding:9px 11px;font-size:15px}</style></head><body>
+<div class="row"><span class="k">Object</span><button data-o="0,0,0,0">Front on</button><button data-o="0,0,-1.5,-1.2">Off to one side</button><button data-o="45,0,0,-1.1">Turned</button><button data-o="45,35.26,0,0">Isometric view</button><button data-o="35,25,0,0">Tilted</button></div>
+<div class="row"><span class="k">Parallel type</span><button data-p="0">Orthographic</button><button data-p="1">Cavalier</button><button data-p="2">Cabinet</button><span class="grow"></span><label><input type="checkbox" id="vp" checked>Vanishing lines</label></div>
+<canvas id="c" width="928" height="400"></canvas>
+<div class="row"><label>Turn <input type="range" id="yaw" min="-90" max="90" step="1" value="45"><output id="yaw_o"></output></label><label>Tilt <input type="range" id="pit" min="-45" max="45" step="0.01" value="0"><output id="pit_o"></output></label></div>
+<div class="row"><label>Object behind the plane, D <input type="range" id="D" min="2" max="14" step="0.1" value="2"><output id="D_o"></output></label><label>Distance of C from the plane, d <input type="range" id="d" min="1.5" max="9" step="0.1" value="2.8"><output id="d_o"></output></label></div>
+<div class="box mono grow" id="info" style="font-size:15px"></div>
+<script id="logic">
+const rad=a=>a*Math.PI/180;
+// the view plane is the xy plane (z = 0), the centre of projection is C(0, 0, -d), the object lies at z > 0
+function rotate(p,yaw,pit){const c=Math.cos(rad(yaw)),s=Math.sin(rad(yaw)),e=Math.cos(rad(pit)),f=Math.sin(rad(pit));const x=p[0]*c+p[2]*s,z=-p[0]*s+p[2]*c;return[x,p[1]*e-z*(-f)*1,p[1]*-f+z*e]}
+function perspective(p,d){const h=p[2]+d;return[d*p[0]/h,d*p[1]/h]}
+function parallel(p,type,D){const L=[0,1,.5][type],a=rad(45);return[p[0]+L*(p[2]-D)*Math.cos(a),p[1]+L*(p[2]-D)*Math.sin(a)]}
+function towardEye(type){const L=[0,1,.5][type],a=rad(45);return[L*Math.cos(a),L*Math.sin(a),-1]}
+function vanish(dir,d){return Math.abs(dir[2])<1e-3?null:[d*dir[0]/dir[2],d*dir[1]/dir[2]]}
+const CUBE=[];for(let i=0;i<8;i++)CUBE.push([i&1?1:-1,i&2?1:-1,i&4?1:-1]);
+const FACES=[[[-1,0,0],[0,2,6,4]],[[1,0,0],[1,3,7,5]],[[0,-1,0],[0,1,5,4]],[[0,1,0],[2,3,7,6]],[[0,0,-1],[0,1,3,2]],[[0,0,1],[4,5,7,6]]];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#581C32',ACC='#B76E79',RULE='#EBDDE1';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+
+const cv=$('c'),g=cv.getContext('2d');let off=[0,-1.1],type=0;const COL=['#C98F6B','#DDB08E','#A86F52','#EBCDB4','#E4BE9F','#B98062'],M=3;   // vertex 3: front, top right
+function line(a,b,c,w,dash){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash||[]);g.stroke();g.setLineDash([])}
+function txt(s,x,y,c=INK,f='600 16px system-ui'){g.font=f;g.fillStyle=c;g.fillText(s,x,y)}
+function cube(V,proj,toEye,yaw,pit,cx,cy,k){const Q=V.map(p=>{const q=proj(p);return[cx+q[0]*k,cy-q[1]*k]});const vis=FACES.map(([n,f])=>{const N=rotate(n,yaw,pit),m=f.reduce((s,i)=>[s[0]+V[i][0]/4,s[1]+V[i][1]/4,s[2]+V[i][2]/4],[0,0,0]);return dot(N,toEye(m))>1e-6});
+  const seen=new Set();FACES.forEach(([n,f],i)=>{if(vis[i]){g.beginPath();f.forEach((v,j)=>j?g.lineTo(...Q[v]):g.moveTo(...Q[v]));g.closePath();g.fillStyle=COL[i];g.globalAlpha=.75;g.fill();g.globalAlpha=1}});
+  FACES.forEach(([n,f],i)=>f.forEach((v,j)=>{const w=f[(j+1)%4];if(vis[i])seen.add(Math.min(v,w)+'-'+Math.max(v,w))}));
+  for(let a=0;a<8;a++)for(const b of [a|1,a|2,a|4])if(b!==a){const s=seen.has(a+'-'+b);line(Q[a],Q[b],s?INK:'#8A8A8A',s?3:1.5,s?null:[5,5])}return Q}
+const f2=n=>(Math.round(n*100)/100).toFixed(2);
+function draw(){const yaw=+$('yaw').value,pit=+$('pit').value,D=+$('D').value,d=+$('d').value,V=CUBE.map(p=>{const q=rotate(p,yaw,pit);return[q[0]+off[0],q[1]+off[1],q[2]+D]});
+  document.querySelectorAll('[data-p]').forEach(b=>b.className=+b.dataset.p===type?'on':'');
+  g.clearRect(0,0,928,400);[[232,'Parallel: '+['orthographic','oblique, cavalier','oblique, cabinet'][type]],[696,'Perspective']].forEach(([x,t],i)=>{g.save();g.beginPath();g.rect(i*464,0,464,400);g.clip();line([x,40],[x,400],RULE,1);line([i*464,215],[i*464+464,215],RULE,1);
+    const k=i?80:68,Q=cube(V,i?p=>perspective(p,d):p=>parallel(p,type,D),i?m=>[-m[0],-m[1],-d-m[2]]:()=>towardEye(type),yaw,pit,x,215,k);
+    if(i&&$('vp').checked)[[1,0,0],[0,1,0],[0,0,1]].forEach((a,n)=>{const v=vanish(rotate(a,yaw,pit),d);if(!v)return;const s=[x+v[0]*k,215-v[1]*k];if(Math.abs(v[0])>60||Math.abs(v[1])>60)return;
+      for(let j=0;j<8;j++)if(!(j&(1<<n))){const e=j|(1<<n),far=V[j][2]>V[e][2]?j:e;line(Q[far],s,ACC,1.2,[4,4])}g.beginPath();g.arc(...s,7,0,7);g.fillStyle='#D12F2F';g.fill()});
+    g.beginPath();g.arc(...Q[M],7,0,7);g.fillStyle='#1E5FA8';g.fill();g.font='700 18px system-ui';g.fillText('P',Q[M][0]+10,Q[M][1]-9);txt(t,i*464+14,26,INK,'700 17px system-ui');g.restore()});line([464,0],[464,400],INK,1.5);
+  const p=V[M],a=parallel(p,type,D),b=perspective(p,d),n=[[1,0,0],[0,1,0],[0,0,1]].filter(x=>vanish(rotate(x,yaw,pit),d)).length;
+  $('info').textContent=`P = (${p.map(f2).join(', ')}) in world coordinates; view plane z = 0, centre of projection C(0, 0, ${(-d).toFixed(1)})\nparallel:     (${a.map(f2).join(', ')})${type?'   shifted by f = '+[0,1,.5][type]+' × depth, θ = 45°':'   x and y kept, z dropped'}\nperspective:  d·x/(z + d) = ${f2(d)} × ${f2(p[0])} / ${f2(p[2]+d)} = ${f2(b[0])},   d·y/(z + d) = ${f2(b[1])}\n${n} principal vanishing point${n===1?'':'s'}: ${n} of the cube's 3 edge directions ${n===1?'cuts':'cut'} the view plane`}
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{const o=b.dataset.o.split(',').map(Number);$('yaw').value=o[0];$('pit').value=o[1];off=[o[2],o[3]];['yaw','pit'].forEach(i=>$(i+'_o').textContent=$(i).value);draw()});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{type=+b.dataset.p;draw()});$('vp').onchange=draw;bind(['yaw','pit','D','d'],draw);draw();
+</script></body></html>

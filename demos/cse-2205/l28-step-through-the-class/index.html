@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>AVR debugger, imitated</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;background:#faf6ef;color:#49362d;font:18px/1.35 system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center}
+svg{width:min(100vw,130vh);flex:1;min-height:0}text{font-family:system-ui,Arial,sans-serif}g[style*=mono] text{font-family:inherit}
+.bar{display:flex;gap:10px 14px;padding:6px 12px 14px;flex-wrap:wrap;justify-content:center;align-items:center}
+button{font:600 18px system-ui,Arial;padding:9px 18px;border:2px solid #49362d;border-radius:10px;background:#fff;color:#49362d;cursor:pointer}
+button.on,button.main{background:#49362d;color:#fff}input[type=range]{width:200px;height:30px;accent-color:#49362d}label{display:flex;gap:8px;align-items:center;font-weight:600}
+</style>
+<svg id="v" viewBox="0 0 960 620"></svg>
+<div class="bar"><button id="next" class="main">Step Into (F11)</button><button id="run">Run to HERE</button><button id="reset">Reset</button><span style="font-weight:600">Frequency</span><button data-f="1">1 MHz</button><button data-f="8" class="on">8 MHz</button><button data-f="16">16 MHz</button></div>
+<script>
+const hex=(v,w=2)=>v.toString(16).toUpperCase().padStart(w,'0');
+
+// Logic: the first program of Lecture 28 on an ATmega32: [line, word address, words, cycles, action]. SREG bits: I T H S V N Z C.
+const SRC=['.INCLUDE "M32DEF.INC"','.EQU  TOTAL = $0120','.ORG  0','LDI   R16, $FF','OUT   DDRB, R16','LDI   R20, 18','LDI   R21, 30','ADD   R20, R21','SUBI  R20, 8','OUT   PORTB, R20','STS   TOTAL, R20','JMP   HERE'];
+function flags(a,b,sub){const r=(sub?a-b:a+b)&255,c=sub?((~a&b)|((~a|b)&r))&255:((a&b)|((a|b)&~r))&255,N=r>>7,V=sub?((a^b)&(a^r))>>7:((~(a^b))&(a^r))>>7&1;return [r,(c>>3&1)<<5|(N^V)<<4|V<<3|N<<2|(r===0)<<1|c>>7];}
+const PROG=[[3,0,1,1,s=>{s.R16=255}],[4,1,1,1,s=>{s.DDRB=s.R16}],[5,2,1,1,s=>{s.R20=18}],[6,3,1,1,s=>{s.R21=30}],[7,4,1,1,s=>{const q=flags(s.R20,s.R21,0);s.R20=q[0];s.SREG=q[1]}],
+ [8,5,1,1,s=>{const q=flags(s.R20,8,1);s.R20=q[0];s.SREG=q[1]}],[9,6,1,1,s=>{s.PORTB=s.R20}],[10,7,2,2,s=>{s.TOTAL=s.R20}],[11,9,2,3,s=>{s.PC=9}]];
+const reset=()=>({PC:0,cycles:0,SREG:0,R16:0,R20:0,R21:0,DDRB:0,PORTB:0,TOTAL:0,last:-1});
+function step(s){const p=PROG.find(x=>x[1]===s.PC),n={...s,PC:s.PC+p[2],cycles:s.cycles+p[3],last:p[0]};p[4](n);return n;}
+// ---- ui
+const $=i=>document.getElementById(i),INK='#49362d',ACC='#f1d9a8',PALE='#e8ded2',SOFT='#d9ccbc',DARK='#8a5a2c';
+const T=(x,y,s,z=18,o='')=>`<text x="${x}" y="${y}" font-size="${z}" fill="${INK}" ${o}>${s}</text>`;
+const R=(x,y,w,h,f='#fff',s=INK,k=2,r=8)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" stroke="${s}" stroke-width="${k}"/>`;
+const BOLD='font-weight="700"',MID='text-anchor="middle"',END='text-anchor="end"';
+let s=reset(),old=s,f=8;for(let i=0;i<5;i++){old=s;s=step(s);}
+const MONO='style="font-family:ui-monospace,Menlo,Consolas,monospace;white-space:pre"';
+const win=(x,y,w,h,t)=>R(x,y,w,h,'#fff',INK,2,10)+`<path d="M${x} ${y+30}v-20a10 10 0 0 1 10-10h${w-20}a10 10 0 0 1 10 10v20z" fill="${INK}"/><text x="${x+14}" y="${y+21}" font-size="17" font-weight="700" fill="#fff">${t}</text>`;
+const ch=k=>s[k]!==old[k];
+function draw(){
+  let g=win(10,8,500,420,'class.asm');const next=PROG.find(x=>x[1]===s.PC)[0];
+  SRC.forEach((t,i)=>{const y=44+i*31.5;if(i===next)g+=R(14,y,492,30,ACC,ACC,0,4)+`<polygon points="40,${y+15} 22,${y+5} 22,${y+25}" fill="${DARK}"/>`;
+    g+=`<text x="76" y="${y+21}" font-size="17" text-anchor="end" fill="${DARK}">${i+1}</text><text x="92" y="${y+21}" font-size="19" fill="${INK}" ${MONO}>${i===11?'HERE: ':'      '}${t}</text>`;});
+  g+=win(525,8,425,262,'Processor Status');
+  const row=(i,l,v,k)=>{const y=46+i*30;if(k&&ch(k))g+=R(700,y,240,27,ACC,ACC,0,4);g+=T(540,y+20,l,17)+T(930,y+20,v,18,END+' '+BOLD);};
+  row(0,'Program Counter','0x'+hex(s.PC,4),'PC');row(1,'Cycle Counter',s.cycles,'cycles');row(2,'Stop Watch',(s.cycles/f).toFixed(3)+' µs','cycles');
+  row(3,'R16','0x'+hex(s.R16)+' = '+s.R16,'R16');row(4,'R20','0x'+hex(s.R20)+' = '+s.R20,'R20');row(5,'R21','0x'+hex(s.R21)+' = '+s.R21,'R21');
+  g+=T(540,252,'Status Register',17);'ITHSVNZC'.split('').forEach((c,i)=>{const on=s.SREG>>(7-i)&1;g+=R(690+i*31,230,29,30,on?INK:'#fff',INK,1.5,4)+`<text x="${704.5+i*31}" y="251" font-size="17" font-weight="700" text-anchor="middle" fill="${on?'#fff':INK}">${c}</text>`;});
+  g+=win(525,284,425,144,'I/O');[['DDRB','0x17 (0x37)'],['PORTB','0x18 (0x38)']].forEach(([k,a],i)=>{const y=326+i*48;if(ch(k))g+=R(530,y,415,42,ACC,ACC,0,4);g+=T(540,y+27,k,18,BOLD)+T(606,y+27,a,16)+T(756,y+27,'0x'+hex(s[k]),18,END+' '+BOLD);for(let b=7;b>=0;b--)g+=R(770+(7-b)*21,y+11,18,20,s[k]>>b&1?INK:'#fff',INK,1.5,3);});
+  g+=win(10,442,940,96,'Memory: data');g+=T(26,496,'0x0118',18,MONO)+T(26,526,'0x0120',18,MONO);for(let i=0;i<16;i++){const x=130+(i%8)*56,y=478+(i>>3)*30,hit=i===8;if(hit)g+=R(x-6,y,44,27,ch('TOTAL')?ACC:PALE,INK,1.5,4);g+=T(x,y+19,hex(hit?s.TOTAL:0),18,MONO);}
+  g+=T(600,510,'TOTAL = 0x0120',18,BOLD);
+  const L={3:'R16 is ready for the direction register.',4:'All eight pins of port B are outputs now.',5:'18 girls: 0x12.',6:'30 boys: 0x1E.',7:'18 + 30 = 48 = 0x30. Carry from bit 3: H = 1.',8:'48 − 8 absent = 40 = 0x28. Borrow from bit 4: H stays 1.',9:'40 = 0010 1000 appears on port B.',10:'40 is stored in SRAM. STS took 2 cycles.',11:'JMP to itself: 3 cycles a turn, nothing else changes.'};
+  g+=R(10,552,940,56,PALE,PALE,0,10)+T(28,587,s.last<0?'Reset: the arrow is on the first instruction, PC = 0.':`Line ${s.last+1} just ran. ${L[s.last]}`,20,BOLD);
+  $('v').innerHTML=g;document.querySelectorAll('[data-f]').forEach(b=>b.className=+b.dataset.f===f?'on':'');
+}
+$('next').onclick=()=>{old=s;s=step(s);draw()};$('reset').onclick=()=>{s=reset();old=s;draw()};
+$('run').onclick=()=>{if(s.PC===9){s=reset();}old=s;while(s.PC!==9)s=step(s);draw()};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{f=+b.dataset.f;draw()});draw();
+</script></html>

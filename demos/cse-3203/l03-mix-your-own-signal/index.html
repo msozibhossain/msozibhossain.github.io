@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Three sine waves</title><style>*{box-sizing:border-box}body{margin:0;background:#f6f7f9;color:#14233f;font:18px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+h1{font-size:23px;margin:0 0 10px}.row{display:flex;gap:10px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.sp{flex:1}
+button{font:600 17px system-ui;padding:8px 15px;border:2px solid #14233f;border-radius:9px;background:#fff;color:#14233f;cursor:pointer}button.on{background:#14233f;color:#fff}
+input[type=range]{accent-color:#14233f;height:28px;width:190px}label{font-weight:600}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px}
+.card{background:#fff;border:1px solid #ccd3de;border-radius:10px;padding:10px 14px}b,.n{font-variant-numeric:tabular-nums}canvas,svg{display:block;background:#fff;border:1px solid #ccd3de;border-radius:10px}.bad{color:#b3261e}.ok{color:#1c7044}
+
+.w{display:grid;grid-template-columns:22px 250px 270px 1fr;gap:4px 16px;align-items:center;margin-bottom:6px}.w input{width:130px}.sw{width:18px;height:18px;border-radius:50%}</style></head><body>
+<h1>Three sine waves, their sum and its spectrum</h1><div id="w"></div>
+<div class="row"><button data-p="sq">Square</button><button data-p="one">One sine</button><button data-p="near">Two close tones</button><span class="sp"></span><span id="i"></span></div>
+<canvas id="a" width="924" height="256"></canvas><canvas id="b" width="924" height="180" style="margin-top:10px"></canvas>
+<script>/*LOGIC*/
+const val = (W, t) => W.reduce((s, w) => s + w.A * Math.sin(2 * Math.PI * w.f * t + w.p * Math.PI / 180), 0);              // t in seconds
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+// the spectrum: waves of the same frequency are added as arrows (phasors)
+function spectrum(W) { const m = {}; for (const w of W) { const q = m[w.f] = m[w.f] || [0, 0]; q[0] += w.A * Math.cos(w.p * Math.PI / 180); q[1] += w.A * Math.sin(w.p * Math.PI / 180); }
+  return Object.entries(m).map(([f, q]) => [+f, Math.hypot(...q)]).filter(q => q[1] > 1e-6).sort((x, y) => x[0] - y[0]); }
+const about = S => S.length ? {f0: S.map(q => q[0]).reduce(gcd), B: S[S.length - 1][0] - S[0][0]} : null;
+/*END*/
+const $ = i => document.getElementById(i), C = ['#2a7f87', '#b5651d', '#8a5a9e'], PRE = {sq: [[9, 100, 0], [3, 300, 0], [1.8, 500, 0]], one: [[8, 300, 0], [0, 600, 0], [0, 900, 0]], near: [[6, 800, 0], [6, 900, 0], [0, 200, 0]]}; let W = [{A: 8, f: 200, p: 0}, {A: 4, f: 600, p: 0}, {A: 3, f: 1000, p: 90}];
+function build() { $('w').innerHTML = W.map((w, k) => `<div class="w"><span class="sw" style="background:${C[k]}"></span><span>A <input type="range" data-k="${k}" data-q="A" min="0" max="10" step="0.2" value="${w.A}"> <b id="A${k}"></b></span><span>f <input type="range" data-k="${k}" data-q="f" min="100" max="1500" step="100" value="${w.f}"> <b id="f${k}"></b></span><span>phase <input type="range" data-k="${k}" data-q="p" min="0" max="345" step="15" value="${w.p}"> <b id="p${k}"></b></span></div>`).join(''); for (const e of document.querySelectorAll('[data-q]')) e.oninput = () => { W[e.dataset.k][e.dataset.q] = +e.value; draw(); }; draw(); }
+function draw() { W.forEach((w, k) => { $('A' + k).textContent = w.A.toFixed(1) + ' V'; $('f' + k).textContent = w.f + ' Hz'; $('p' + k).textContent = w.p + '°'; });
+  let g = $('a').getContext('2d'); const X = t => 50 + t * 84000, top = Math.max(1, W.reduce((s, w) => s + w.A, 0)), Y = v => 118 - v / top * 100; g.clearRect(0, 0, 924, 256); g.font = '15px system-ui'; g.fillStyle = '#5a6b86'; g.strokeStyle = '#e1e6ed'; g.lineWidth = 1;
+  for (let m = 0; m <= 10; m++) { g.beginPath(); g.moveTo(X(m / 1000), 12); g.lineTo(X(m / 1000), 226); g.stroke(); g.fillText(m + (m === 10 ? ' ms' : ''), X(m / 1000) - 5, 246); } g.strokeStyle = '#8b97a8'; g.beginPath(); g.moveTo(50, 118); g.lineTo(890, 118); g.stroke(); g.fillText(top.toFixed(0) + ' V', 8, 23); g.fillText('0', 34, 123);
+  const line = (F, c, lw) => { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); for (let i = 0; i <= 1680; i++) g.lineTo(50 + i / 2, Y(F(i / 168000))); g.stroke(); }; W.forEach((w, k) => w.A && line(t => val([w], t), C[k], 1.8)); line(t => val(W, t), '#14233f', 4);
+  const S = spectrum(W), I = about(S); g = $('b').getContext('2d'); g.clearRect(0, 0, 924, 180); g.font = '15px system-ui'; g.fillStyle = '#5a6b86'; const F = f => 50 + f * 0.53, mx = Math.max(10, ...S.map(q => q[1])); g.strokeStyle = '#8b97a8'; g.lineWidth = 1; g.beginPath(); g.moveTo(50, 148); g.lineTo(890, 148); g.stroke(); for (let f = 0; f <= 1500; f += 100) g.fillText(f, F(f) - (f ? 14 : 4), 169); g.fillText('Hz', 892, 169); g.fillText('Spectrum', 10, 20);
+  if (S.length > 1) { const a = F(S[0][0]), b = F(S[S.length - 1][0]); g.fillStyle = 'rgba(185,138,44,.16)'; g.fillRect(a, 30, b - a, 118); }
+  for (const [f, A] of S) { g.strokeStyle = '#14233f'; g.lineWidth = 7; g.beginPath(); g.moveTo(F(f), 148); g.lineTo(F(f), 148 - A / mx * 100); g.stroke(); g.fillStyle = '#14233f'; g.font = '600 15px system-ui'; g.fillText(A.toFixed(1) + ' V', F(f) - 17, 141 - A / mx * 100); }
+  $('i').innerHTML = I ? `period of the sum <b>${(1000 / I.f0).toFixed(2)} ms</b> &nbsp; bandwidth <b>${I.B} Hz</b>` : 'no signal'; }
+document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { W = PRE[b.dataset.p].map(([A, f, p]) => ({A, f, p})); build(); }); build();
+</script></body></html>

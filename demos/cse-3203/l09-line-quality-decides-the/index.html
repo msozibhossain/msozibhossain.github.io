@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Line quality and the modem</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f9;color:#222a3a;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:16px 18px}
+h1{font-size:22px;margin:0 0 10px}.b{background:#fff;border:1px solid #d6d9e2;border-radius:10px;padding:11px 14px}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px system-ui;padding:8px 13px;border:2px solid #2d3a5c;border-radius:8px;background:#fff;color:#2d3a5c;cursor:pointer}button.k{background:#2d3a5c;color:#fff}button:disabled{opacity:.4}
+.m{font-family:ui-monospace,Menlo,Consolas,monospace}b.g{color:#1d7a46}b.x{color:#b3261e}input[type=range]{accent-color:#2d3a5c}label{display:flex;gap:8px;align-items:center}
+table{border-collapse:collapse;width:100%}td,th{padding:6px 5px;text-align:right;border-bottom:1px solid #e3e5ec}td:first-child,th:first-child{text-align:left}tr.on td{background:#fbeecb;font-weight:700}tbody tr{cursor:pointer}canvas{background:#fff;border:1px solid #d6d9e2;border-radius:10px;display:block}
+</style></head><body><h1>How fast can this line go?</h1><div style="display:flex;gap:16px"><canvas id="c" width="520" height="520"></canvas><div style="width:388px">
+<div class="b" style="margin-bottom:12px"><table><thead><tr><th>bit rate</th><th>points</th><th>wrong symbols</th></tr></thead><tbody id="t"></tbody></table></div><div class="b" id="i"></div></div></div>
+<div class="r b" style="margin-top:14px"><label>Line quality, SNR <input id="s" type="range" min="8" max="34" value="23" style="width:300px"><b id="sv" style="width:64px"></b></label><button id="a" class="k">Auto rate: on</button><button id="n">New symbols</button></div><script>
+/*LOGIC*/
+const square = m => { const p = []; for (let x = 1 - m; x < m; x += 2) for (let y = 1 - m; y < m; y += 2) p.push([x, y]); return p; };
+const cross = (m, cut) => square(m).filter(([x, y]) => !(Math.abs(x) > m - 1 - 2 * cut + .5 && Math.abs(y) > m - 1 - 2 * cut + .5)).map(([x, y]) => [(x + y) / 2, (x - y) / 2]);
+const MODES = [{rate: 4800, data: 2, pts: square(2)}, {rate: 7200, data: 3, pts: square(4)}, {rate: 9600, data: 4, pts: cross(6, 1)}, {rate: 12000, data: 5, pts: square(8)}, {rate: 14400, data: 6, pts: cross(12, 2)}];
+for (const m of MODES) m.p = m.pts.reduce((s, [x, y]) => s + x * x + y * y, 0) / m.pts.length;   // mean symbol power
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function run(mode, dB, N, seed) { const r = rng(seed), sd = Math.sqrt(mode.p / 10 ** (dB / 10) / 2), out = []; let bad = 0;
+  for (let i = 0; i < N; i++) { const k = Math.floor(r() * mode.pts.length), m = Math.sqrt(-2 * Math.log(1 - r())) * sd, w = 2 * Math.PI * r(), x = mode.pts[k][0] + m * Math.cos(w), y = mode.pts[k][1] + m * Math.sin(w);
+    let best = 0, bd = 1e9; mode.pts.forEach((p, j) => { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = j; } }); const ok = best === k; bad += !ok; out.push([x, y, ok]); }
+  return {bad, out}; }
+const shannon = (B, dB) => B * Math.log2(1 + 10 ** (dB / 10));
+const pick = res => { let k = 0; res.forEach((r, i) => { if (r.bad <= 2) k = i; }); return k; };
+/*END*/
+const $ = i => document.getElementById(i), g = $('c').getContext('2d'); let auto = true, sel = 2, seed = 5; const N = 2000;
+function draw() {
+  const dB = +$('s').value, res = MODES.map((m, i) => run(m, dB, N, seed + i)); if (auto) sel = pick(res);
+  $('sv').textContent = dB + ' dB'; $('a').textContent = 'Auto rate: ' + (auto ? 'on' : 'off'); $('a').className = auto ? 'k' : '';
+  $('t').innerHTML = MODES.map((m, i) => `<tr data-i="${i}" class="${i === sel ? 'on' : ''}"><td>${m.rate.toLocaleString('en')} bps</td><td>${m.pts.length}</td><td>${res[i].bad} of ${N}</td></tr>`).join('');
+  document.querySelectorAll('tbody tr').forEach(t => t.onclick = () => { auto = false; sel = +t.dataset.i; draw(); });
+  const m = MODES[sel], R = Math.max(...m.pts.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) + 1.3, S = 250 / R, X = x => 260 + x * S, Y = y => 260 - y * S;
+  g.clearRect(0, 0, 520, 520); g.strokeStyle = '#c9cdd8'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(260, 8); g.lineTo(260, 512); g.moveTo(8, 260); g.lineTo(512, 260); g.stroke();
+  for (const [x, y, ok] of res[sel].out) { g.fillStyle = ok ? 'rgba(45,58,92,.28)' : '#d3302f'; g.beginPath(); g.arc(X(x), Y(y), ok ? 2.4 : 4, 0, 7); g.fill(); }
+  g.fillStyle = '#d18b00'; for (const [x, y] of m.pts) { g.beginPath(); g.arc(X(x), Y(y), 4.5, 0, 7); g.fill(); }
+  $('i').innerHTML = `2400 symbols a second, <b>${m.data} data bits</b> in each${sel ? ' + 1 redundant' : ''}<br>2400 × ${m.data} = <b>${m.rate.toLocaleString('en')} bps</b><br>Shannon limit, 2400 Hz: ${Math.round(shannon(2400, dB)).toLocaleString('en')} bps<br><b class="${res[sel].bad <= 2 ? 'g' : 'x'}">${res[sel].bad <= 2 ? 'Clean enough at this rate' : 'Too many wrong symbols'}</b>`;
+}
+$('s').oninput = draw; $('a').onclick = () => { auto = !auto; draw(); }; $('n').onclick = () => { seed += 11; draw(); }; draw();
+</script></body></html>

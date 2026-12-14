@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Scrambling and 4B/5B</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f8f7f4;color:#142c46;font:17px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+canvas{display:block;background:#fff;border:1px solid #d3dbe3;border-radius:8px}.r{display:flex;gap:6px;margin-bottom:10px;align-items:center;white-space:nowrap}
+button{font:600 16px system-ui;padding:8px 12px;border:2px solid #142c46;border-radius:8px;background:#fff;color:#142c46;cursor:pointer}button.on{background:#142c46;color:#fff}#b button{width:48px;font-size:21px;padding:6px 0}b.t{width:62px}
+</style></head><body><div class="r" id="b"><b class="t">Bits</b></div><div class="r" id="k"><b class="t">Try</b></div><canvas id="c" width="924" height="588"></canvas><script>
+/*LOGIC*/
+const C5 = '11110 01001 10100 10101 01010 01011 01110 01111 10010 10011 10110 10111 11010 11011 11100 11101'.split(' ');
+// each returns [{v: level, r: role}]; last = sign of the last pulse before the bits, no pulse counted yet
+function ami(b, last) { return b.map(x => x ? {v: last = -last, r: '1'} : {v: 0, r: '0'}); }
+function b8zs(b, last) { const o = []; for (let i = 0; i < b.length;) { if (i + 8 <= b.length && b.slice(i, i + 8).every(x => !x)) { [['0', 0], ['0', 0], ['0', 0], ['V', last], ['B', -last], ['0', 0], ['V', -last], ['B', last]].forEach(([r, v]) => o.push({v: v || 0, r})); i += 8; }
+  else { if (b[i]) last = -last; o.push({v: b[i] ? last : 0, r: '' + b[i]}); i++; } } return o; }
+function hdb3(b, last) { const o = []; let p = 0; for (let i = 0; i < b.length;) { if (i + 4 <= b.length && b.slice(i, i + 4).every(x => !x)) { if (p % 2) o.push({v: 0, r: '0', p}, {v: 0, r: '0'}, {v: 0, r: '0'}, {v: last, r: 'V'}); else { last = -last; o.push({v: last, r: 'B', p}, {v: 0, r: '0'}, {v: 0, r: '0'}, {v: last, r: 'V'}); } p = 0; i += 4; }
+  else { if (b[i]) { last = -last; p++; } o.push({v: b[i] ? last : 0, r: '' + b[i]}); i++; } } return o; }
+function b45(b) { let s = ''; for (let i = 0; i < b.length; i += 4) s += C5[parseInt(b.slice(i, i + 4).join(''), 2)]; return [...s].map(Number); }
+function nrzi(b, v) { return b.map(x => ({v: x ? (v = -v) : v, r: '' + x})); }
+const silent = o => { let m = 0, c = 0; for (const x of o) { c = x.v ? 0 : c + 1; m = Math.max(m, c); } return m; };
+const hold = (o, v) => { let m = 0, c = 0; for (const x of o) { c = x.v === v ? c + 1 : 0; v = x.v; m = Math.max(m, c); } return m; };
+/*END*/
+const $ = i => document.getElementById(i), g = $('c').getContext('2d'), P = t => [...t].map(Number); let bits = P('1000011000000001'), last = -1;
+const mk = (p, t, f) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { f(); draw(); }; $(p).append(b); return b; };
+const bb = bits.map((_, i) => mk('b', '', () => bits[i] ^= 1));
+[['Lecture example', '1000011000000001'], ['B8ZS case', '1100000000101101'], ['All 0', '0000000000000000'], ['All 1', '1111111111111111'], ['Seven 0s', '1000000011000000']].forEach(([t, v]) => mk('k', t, () => bits = P(v)));
+const sb = mk('k', '', () => last = -last);
+function wave(o, X, w, y, a, names) {
+  g.strokeStyle = '#aeb9c5'; g.lineWidth = 1; g.beginPath(); g.moveTo(X, y); g.lineTo(X + w * o.length, y); g.stroke();
+  g.lineWidth = 4; let py = y; o.forEach((q, i) => { const yy = y - q.v * a, hot = q.r === 'V' || q.r === 'B'; g.strokeStyle = '#142c46'; g.beginPath(); if (i) { g.moveTo(X + i * w, py); g.lineTo(X + i * w, yy); g.stroke(); } g.beginPath(); g.strokeStyle = hot ? '#d0651b' : '#142c46'; g.moveTo(X + i * w - 2, yy); g.lineTo(X + (i + 1) * w + 2, yy); g.stroke(); py = yy;
+    if (names && hot) { g.fillStyle = '#b34f0d'; g.font = '700 17px system-ui'; g.textAlign = 'center'; g.fillText(q.r, X + (i + .5) * w, yy + (q.v > 0 ? 15 : -14)); } }); }
+function draw() {
+  bb.forEach((b, i) => { b.textContent = bits[i]; b.className = bits[i] ? 'on' : ''; }); sb.textContent = 'Last pulse: ' + (last > 0 ? '+' : '−');
+  const X = 118, W = 624, w = W / 16; g.clearRect(0, 0, 924, 588); g.textBaseline = 'middle';
+  g.setLineDash([4, 4]); g.strokeStyle = '#c6d0da'; g.lineWidth = 1; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(X + i * w, 30); g.lineTo(X + i * w, 432); g.stroke(); } g.setLineDash([]);
+  g.font = '15px system-ui'; g.fillStyle = '#53657a'; g.textAlign = 'center'; g.fillText('longest silence', 802, 16); g.fillText('sum', 892, 16);
+  g.font = '700 18px system-ui'; g.fillStyle = '#142c46'; bits.forEach((x, i) => g.fillText(x, X + (i + .5) * w, 16));
+  [['AMI', ami(bits, last)], ['B8ZS', b8zs(bits, last)], ['HDB3', hdb3(bits, last)]].forEach(([t, o], k) => { const y = 94 + k * 134; wave(o, X, w, y, 42, true); const z = silent(o), s = o.reduce((a, q) => a + q.v, 0);
+    g.font = '700 19px system-ui'; g.fillStyle = '#142c46'; g.textAlign = 'left'; g.fillText(t, 12, y); g.textAlign = 'center'; g.fillStyle = z > 7 ? '#b3261e' : '#142c46'; g.fillText(z + (z === 1 ? ' bit' : ' bits'), 802, y); g.fillStyle = '#142c46'; g.fillText((s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s), 892, y);
+    if (t === 'HDB3') { g.font = '15px system-ui'; g.fillStyle = '#53657a'; o.forEach((q, i) => { if (q.p !== undefined) g.fillText(q.p + (q.p === 1 ? ' pulse: ' : ' pulses: ') + (q.p % 2 ? 'odd' : 'even'), X + (i + 2) * w, y + 60); }); } });
+  g.strokeStyle = '#d3dbe3'; g.beginPath(); g.moveTo(0, 440); g.lineTo(924, 440); g.stroke();
+  const c = b45(bits), u = W / 20, o = nrzi(c, 1), h = hold(o, 1); g.setLineDash([4, 4]); g.strokeStyle = '#c6d0da'; for (let i = 0; i <= 20; i++) { g.lineWidth = i % 5 ? 1 : 2; g.beginPath(); g.moveTo(X + i * u, 470); g.lineTo(X + i * u, 576); g.stroke(); } g.setLineDash([]);
+  g.font = '700 17px system-ui'; g.fillStyle = '#142c46'; c.forEach((x, i) => g.fillText(x, X + (i + .5) * u, 457)); wave(o, X, u, 528, 36, false);
+  g.textAlign = 'left'; g.font = '700 19px system-ui'; g.fillText('4B/5B +', 12, 516); g.fillText('NRZ-I', 12, 540); g.textAlign = 'center'; g.fillText(h + (h === 1 ? ' bit' : ' bits'), 802, 528); g.font = '15px system-ui'; g.fillStyle = '#53657a'; g.fillText('longest time', 802, 552); g.fillText('without a change', 802, 570);
+}
+draw();
+</script></body></html>

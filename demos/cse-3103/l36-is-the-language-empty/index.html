@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Is L(M) empty?</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f9;color:#222a3a;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 16px}
+.b{background:#fff;border:1px solid #d6d9e2;border-radius:10px;padding:10px 14px;margin-bottom:10px}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px system-ui;padding:8px 13px;border:2px solid #2d3a5c;border-radius:8px;background:#fff;color:#2d3a5c;cursor:pointer}button.k{background:#2d3a5c;color:#fff}
+select,textarea{font:600 16px system-ui;border:2px solid #9aa3b8;border-radius:8px;padding:6px 8px;background:#fff;color:#222a3a}textarea{width:100%;height:262px;resize:none;font:600 15px/1.4 ui-monospace,Menlo,monospace}
+table{border-spacing:3px;font:600 15px ui-monospace,Menlo,monospace}td{height:27px;text-align:center;border-radius:4px;background:#eef1f7;min-width:26px}td.l{background:none;text-align:right;padding-right:8px;min-width:58px}td.d{background:#9db4d8}td.h{background:#c9ced9;color:#6b7386}td.a{background:#1d7a46;color:#fff}td.n{outline:3px solid #e39b23}
+.ok{color:#1d7a46;font-weight:700}.no{color:#b3261e;font-weight:700}.lab{color:#5a6478;font-size:15px}.lab i{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-right:6px}
+</style></head><body>
+<div class="b r"><b>Machine</b><select id="p"></select><button id="m1">All words in turn (rounds)</button><button id="m2">One word after the other</button></div>
+<div style="display:flex;gap:10px"><div class="b" style="width:290px"><b>Moves of M</b><textarea id="d" spellcheck="false" style="margin-top:6px"></textarea><div class="lab">q1 start, q2 accept. Edit them if you like.</div></div>
+<div class="b" style="flex:1"><div class="r" style="justify-content:space-between"><b>Word (down) and number of moves (right)</b><span id="rd"></span></div><div id="g" style="margin-top:4px"></div></div></div>
+<div class="b r"><button id="st" class="k">Next round</button><button id="ten">Ten rounds</button><button id="rs">Start again</button><span class="lab" style="display:flex;gap:16px"><span><i style="background:#9db4d8"></i> simulated</span><span><i style="background:#c9ced9"></i> M has stopped</span><span><i style="background:#1d7a46"></i> accepted</span></span></div>
+<div class="b" id="v" style="font-size:18px;min-height:130px"></div><script>
+/*LOGIC*/
+const P = [['accepts only 10, loops on the rest', 'q1 1 -> q3 1 R\nq1 0 -> q5 0 R\nq1 B -> q5 B R\nq3 0 -> q4 0 R\nq3 1 -> q5 1 R\nq3 B -> q5 B R\nq4 B -> q2 B R\nq4 0 -> q5 0 R\nq4 1 -> q5 1 R\nq5 0 -> q5 0 R\nq5 1 -> q5 1 R\nq5 B -> q5 B R'],
+  ['accepts words with 11', 'q1 0 -> q1 0 R\nq1 1 -> q3 1 R\nq3 0 -> q1 0 R\nq3 1 -> q2 1 R'], ['accepts nothing, always stops', 'q1 0 -> q1 0 R\nq1 1 -> q1 1 R'], ['accepts nothing, never stops', 'q1 0 -> q1 0 R\nq1 1 -> q1 1 R\nq1 B -> q1 B R']];
+const word = i => i.toString(2).slice(1);
+function parse(t) { const d = {}; for (const raw of t.split('\n')) { const l = raw.trim(); if (!l) continue; const m = /^(q\d)\s+([01B])\s*->\s*(q\d)\s+([01B])\s+([LR])$/.exec(l); if (!m) return {error: 'Cannot read: ' + l}; d[m[1] + m[2]] = [m[3], m[4], m[5] === 'R' ? 1 : -1]; } return {d}; }
+// after how many moves does M stop on w (at most max)? [moves, accepted, stopped]
+function run(d, w, max) { const t = Object.fromEntries([...w].map((c, i) => [i, c])); let q = 'q1', h = 0, k = 0; for (;;) { if (q === 'q2') return [k, true, true]; const r = d[q + (t[h] ?? 'B')]; if (!r) return [k, false, true]; if (k === max) return [k, false, false]; t[h] = r[1]; q = r[0]; h += r[2]; k++; } }
+// round k: the words 1 to k, k moves each
+function rounds(d, k) { for (let j = 1; j <= k; j++) for (let i = 1; i <= j; i++) { const r = run(d, word(i), j); if (r[1]) return {round: j, i, moves: r[0]}; } return null; }
+// one after the other, with a budget of moves in all
+function serial(d, budget) { let used = 0, i = 1; for (;; i++) { const r = run(d, word(i), budget - used); used += r[0]; if (r[1]) return {i, used, ok: true}; if (!r[2] || i > 4000) return {i, used, ok: false, last: r[0]}; } }
+/*END*/
+const $ = i => document.getElementById(i), ROWS = 10, COLS = 15; let k = 5, mode = 1, M; $('p').innerHTML = P.map((x, i) => `<option value="${i}">${x[0]}</option>`).join('');
+function draw() {
+  $('m1').className = mode === 1 ? 'k' : ''; $('m2').className = mode === 2 ? 'k' : ''; $('st').textContent = mode === 1 ? 'Next round' : 'One more move'; $('ten').textContent = mode === 1 ? 'Ten rounds' : 'Ten more moves'; M = parse($('d').value); if (M.error) { $('g').innerHTML = ''; $('v').innerHTML = `<span class="no">${M.error.replace(/</g, '&lt;')}</span>`; return; }
+  const f = mode === 1 ? rounds(M.d, k) : null, s = mode === 2 ? serial(M.d, k) : null, K = f ? f.round : k; let h = '<table><tr><td class="l"></td>' + Array.from({length: COLS}, (_, j) => `<td style="background:none">${j + 1}</td>`).join('') + '</tr>';
+  const lo = Math.max(1, (mode === 1 ? (f ? f.i : 1) : s.i) - ROWS + 1); for (let i = lo; i < lo + ROWS; i++) { const lim = mode === 1 ? (i <= K && !(f && i > f.i) ? K : f && i < K ? K - 1 : 0) : i < s.i ? 1e4 : i === s.i ? (s.ok ? 1e4 : s.last) : 0, r = lim ? run(M.d, word(i), Math.min(lim, 5000)) : null; h += `<tr><td class="l">${word(i) || 'ε'}</td>`;
+    for (let j = 1; j <= COLS; j++) { const c = !r ? '' : r[1] && j === Math.max(1, r[0]) ? 'a' : j <= r[0] ? 'd' : r[2] && j <= Math.min(lim, COLS) ? 'h' : ''; h += `<td class="${c}">${c === 'a' ? '✓' : ''}</td>`; } h += '</tr>'; }
+  $('g').innerHTML = h + '</table>'; $('rd').innerHTML = mode === 1 ? `Round <b>${K}</b>` : `<b>${k}</b> moves in all`;
+  $('v').innerHTML = mode === 1 ? f ? `<span class="ok">Round ${f.round}: M accepts ${word(f.i) || 'ε'} after ${f.moves} move${f.moves === 1 ? '' : 's'}. So L(M) is not empty, and the search stops.</span><br>Every accepted word is found in this way: word number i, accepted after m moves, is found in round max(i, m) at the latest.` : `After round ${k}: the first ${k} word${k > 1 ? 's' : ''}, ${k} move${k > 1 ? 's' : ''} each, and nothing accepted yet.<br><b>Is L(M) empty?</b> We cannot say it. The next round may bring a word, or no round ever will. A “no” is never certain: L<sub>ne</sub> is RE, but not recursive.`
+    : s.ok ? `<span class="ok">M accepts ${word(s.i) || 'ε'}: L(M) is not empty.</span> Here the simple method was lucky, because M stopped on all the words before.` : `Now at the word <b>${word(s.i) || 'ε'}</b>, ${s.last} move${s.last === 1 ? '' : 's'} so far. ${s.last > 30 ? '<span class="no">If M never stops on this word, the search never reaches the next one, even if M accepts it.</span>' : ''}`;
+}
+$('p').onchange = () => { $('d').value = P[$('p').value][1]; k = 1; draw(); }; $('d').oninput = () => { k = 1; draw(); }; $('st').onclick = () => { k++; draw(); }; $('ten').onclick = () => { k += 10; draw(); }; $('rs').onclick = () => { k = 1; draw(); }; $('m1').onclick = () => { mode = 1; k = 1; draw(); }; $('m2').onclick = () => { mode = 2; k = 1; draw(); }; $('d').value = P[0][1]; draw();
+</script></body></html>

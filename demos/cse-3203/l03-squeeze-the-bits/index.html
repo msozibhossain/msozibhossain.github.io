@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Bits through a low-pass channel</title><style>*{box-sizing:border-box}body{margin:0;background:#f6f7f9;color:#14233f;font:18px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+h1{font-size:23px;margin:0 0 10px}.row{display:flex;gap:10px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.sp{flex:1}
+button{font:600 17px system-ui;padding:8px 15px;border:2px solid #14233f;border-radius:9px;background:#fff;color:#14233f;cursor:pointer}button.on{background:#14233f;color:#fff}
+input[type=range]{accent-color:#14233f;height:28px;width:190px}label{font-weight:600}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px}
+.card{background:#fff;border:1px solid #ccd3de;border-radius:10px;padding:10px 14px}b,.n{font-variant-numeric:tabular-nums}canvas,svg{display:block;background:#fff;border:1px solid #ccd3de;border-radius:10px}.bad{color:#b3261e}.ok{color:#1c7044}
+
+.b{display:flex;gap:6px}.b button{width:46px;font-size:21px;padding:7px 0}#i{font-size:19px;margin-top:10px;min-height:60px}</style></head><body>
+<div class="row"><label>Bits</label><span class="b" id="bt"></span><span class="sp"></span><button data-p="10101010">1010</button><button data-p="11001100">1100</button><button data-p="10110010">mixed</button></div>
+<div class="row"><label>Bandwidth of the channel: <b id="v"></b></label><input type="range" id="f" min="0.1" max="4" step="0.05" value="0.75" style="width:380px"><span id="mz"></span></div>
+<canvas id="a" width="924" height="312"></canvas><canvas id="b" width="924" height="180" style="margin-top:10px"></canvas><div class="card" id="i"></div>
+<script>/*LOGIC*/
+// the eight bits (±1) repeat without end: harmonic k lies at k·N/8. [real, imaginary] part of its coefficient
+const coef = (bits, k) => { let a = 0, b = 0; const s = k ? Math.sin(Math.PI * k / 8) / (Math.PI * k / 8) : 1; bits.forEach((x, i) => { const p = -Math.PI * k * (2 * i + 1) / 8, v = (x ? 1 : -1) * s / 8; a += v * Math.cos(p); b += v * Math.sin(p); }); return [a, b]; };
+const passes = (k, B) => k / 8 <= B + 1e-9;                                     // B in units of the bit rate N
+const output = (C, B, t) => { let v = 0; C.forEach(([a, b], k) => { if (passes(k, B)) { const p = 2 * Math.PI * k * t / 8; v += (k ? 2 : 1) * (a * Math.cos(p) - b * Math.sin(p)); } }); return v; };   // t in bits
+const decide = v => Math.abs(v) < 1e-6 ? '?' : v > 0 ? 1 : 0;
+/*END*/
+const $ = i => document.getElementById(i); let bits = [1, 0, 1, 1, 0, 0, 1, 0];
+function draw() { const B = +$('f').value, C = Array.from({length: 33}, (_, k) => coef(bits, k)), X = t => 40 + 106 * t, Y = v => 140 - 78 * v, a = $('a').getContext('2d'); $('v').textContent = B.toFixed(2) + ' N'; $('mz').textContent = `for N = 1 Mbps: ${(1000 * B).toFixed(0)} kHz`;
+  $('bt').innerHTML = bits.map((b, k) => `<button data-k="${k}" class="${b ? 'on' : ''}">${b}</button>`).join(''); a.clearRect(0, 0, 924, 312); a.strokeStyle = '#dde2ea'; for (let i = 0; i <= 8; i++) { a.beginPath(); a.moveTo(X(i), 14); a.lineTo(X(i), 264); a.stroke(); } a.strokeStyle = '#8b97a8'; a.beginPath(); a.moveTo(40, 140); a.lineTo(888, 140); a.stroke();
+  a.strokeStyle = '#c9a35a'; a.lineWidth = 3; a.setLineDash([8, 6]); a.beginPath(); bits.forEach((b, i) => { a.lineTo(X(i), Y(b ? 1 : -1)); a.lineTo(X(i + 1), Y(b ? 1 : -1)); }); a.stroke(); a.setLineDash([]); a.strokeStyle = '#14233f'; a.lineWidth = 4; a.beginPath(); for (let i = 0; i <= 848; i++) a.lineTo(40 + i, Y(output(C, B, i / 106))); a.stroke(); a.lineWidth = 1;
+  let bad = 0; a.textAlign = 'center'; bits.forEach((b, i) => { const v = output(C, B, i + .5), d = decide(v), ok = d === b; bad += !ok; a.fillStyle = ok ? '#1c7044' : '#b3261e'; a.beginPath(); a.arc(X(i + .5), Y(v), 8, 0, 7); a.fill(); a.font = '700 24px system-ui'; a.fillText(d, X(i + .5), 298); }); a.textAlign = 'left'; a.font = '15px system-ui'; a.fillStyle = '#5a6b86'; a.fillText('read:', 2, 296); a.fillText('dashed: sent', 800, 12 + 4);
+  const g = $('b').getContext('2d'), F = f => 50 + 205 * f; g.clearRect(0, 0, 924, 180); g.fillStyle = 'rgba(185,138,44,.17)'; g.fillRect(50, 24, F(B) - 50, 120); g.strokeStyle = '#8b97a8'; g.beginPath(); g.moveTo(50, 144); g.lineTo(890, 144); g.stroke(); g.font = '15px system-ui'; let n = 0;
+  C.forEach(([p, q], k) => { const A = (k ? 2 : 1) * Math.hypot(p, q); if (A < 1e-9) return; const on = passes(k, B); n += on && k > 0; g.fillStyle = on ? '#14233f' : '#c3cad5'; const h = Math.max(2, A * 84); g.fillRect(F(k / 8) - 4, 144 - h, 8, h); }); g.fillStyle = '#5a6b86'; for (let k = 0; k <= 8; k++) g.fillText(k % 2 ? (k / 2).toFixed(1) : k / 2, F(k / 2) - 9, 166); g.fillText('× N', 886, 140); g.fillText('Spectrum of the repeated pattern; shaded: the channel', 480, 18);
+  $('i').innerHTML = `${n} harmonic${n === 1 ? '' : 's'} pass${n === 1 ? 'es' : ''}. ` + (bad ? `<b class="bad">${bad} of 8 bits cannot be read correctly.</b>` : '<b class="ok">All 8 bits are read correctly.</b>') + `<br>${B < .5 ? 'The channel is narrower than N/2: it cannot carry every pattern.' : B < 1.5 ? 'At least N/2: the corners are gone, but the bits are not.' : 'Wide enough to keep much of the square shape.'}`; }
+$('bt').onclick = e => { const k = e.target.dataset.k; if (k !== undefined) { bits[k] ^= 1; draw(); } }; document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { bits = [...b.dataset.p].map(Number); draw(); }); $('f').oninput = draw; draw();
+</script></body></html>

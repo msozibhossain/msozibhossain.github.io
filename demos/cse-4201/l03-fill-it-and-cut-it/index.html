@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Polygon filling and triangulation</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ef;color:#203b2d;font:17px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:12px 16px;display:flex;gap:16px}
+canvas{background:#fff;border:1px solid #c9d3c6;border-radius:6px;display:block;cursor:grab;touch-action:none}#s{width:310px}.b{background:#fff;border:1px solid #d2dbcf;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:3px 4px;font-size:16px;text-align:left}th{border-bottom:2px solid #203b2d}tr.on td{background:#ecdcc7;font-weight:700}tr.off td{color:#b3bfb2}
+button{font:600 16px system-ui;padding:8px 12px;border:2px solid #203b2d;border-radius:8px;background:#fff;color:#203b2d;cursor:pointer}button.k{background:#203b2d;color:#fff}.r{display:flex;gap:8px;margin-top:9px;align-items:center}
+</style></head><body><div><canvas id="c" width="602" height="588"></canvas><div class="r"><button data-m="scan">Scan-line fill</button><button data-m="ear">Ear clipping</button><button id="st" class="k">Step</button><button id="run">Run</button><button id="re">Restart</button></div>
+<div class="r"><button data-p="v">Concave</button><button data-p="star">Crossing star</button><button data-p="w">W shape</button><button data-r="1" id="rule"></button></div></div><div id="s"><div class="b" id="i"></div><div class="b"><table><thead id="h"></thead><tbody id="t"></tbody></table></div></div><script>
+/*LOGIC*/
+// the edge list: horizontal edges left out; where two edges meet and both rise or both fall, the lower one ends one row earlier
+function edges(P) { const n = P.length, E = P.map((a, i) => ({a, b: P[(i + 1) % n], i})).filter(e => e.a[1] !== e.b[1]), up = e => e.b[1] > e.a[1];
+  return E.map((e, k) => { const u = up(e), [l, h] = u ? [e.a, e.b] : [e.b, e.a], top = u ? E[(k + 1) % E.length] : E[(k + E.length - 1) % E.length]; return {i: e.i, y0: l[1], y1: h[1] - (up(top) === u ? 1 : 0), x: l[0], k: (h[0] - l[0]) / (h[1] - l[1]), w: u ? 1 : -1}; }); }
+const crossings = (P, y) => edges(P).filter(e => y >= e.y0 && y <= e.y1).map(e => ({x: e.x + (y - e.y0) * e.k, w: e.w})).sort((p, q) => p.x - q.x);
+const px = x => Math.floor(x + .5 + 1e-9);
+function spans(P, y, nonzero) { const c = crossings(P, y), o = []; let n = 0; for (let i = 0; i < c.length - 1; i++) { n += nonzero ? c[i].w : 1; if (nonzero ? n !== 0 : n % 2) o.push([px(c[i].x), px(c[i + 1].x)]); } return o; }
+const pixels = ([a, b]) => Array.from({length: b - a + 1}, (_, i) => a + i);
+const rowSet = (P, y, z) => new Set(spans(P, y, z).flatMap(pixels));
+const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const area2 = P => P.reduce((s, a, i) => { const b = P[(i + 1) % P.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0);
+const simple = P => !P.some((a, i) => P.some((c, j) => { const n = P.length; if (j <= i + 1 || (i === 0 && j === n - 1)) return false; const b = P[i + 1], d = P[(j + 1) % n], far = [0, 1].some(q => Math.max(a[q], b[q]) < Math.min(c[q], d[q]) || Math.max(c[q], d[q]) < Math.min(a[q], b[q])); return !far && cross(a, b, c) * cross(a, b, d) <= 0 && cross(c, d, a) * cross(c, d, b) <= 0; }));
+function ears(P) {                         // each step: the corners tested and the ear that is cut off
+  let L = P.map((_, i) => i); if (area2(P) < 0) L.reverse(); const out = [];
+  while (L.length > 3) { const tests = []; let cut = -1;
+    for (let k = 0; k < L.length && cut < 0; k++) { const a = L[(k + L.length - 1) % L.length], b = L[k], c = L[(k + 1) % L.length];
+      if (cross(P[a], P[b], P[c]) <= 0) { tests.push([b, 'not convex']); continue; }
+      const q = L.find(v => ![a, b, c].includes(v) && cross(P[a], P[b], P[v]) >= 0 && cross(P[b], P[c], P[v]) >= 0 && cross(P[c], P[a], P[v]) >= 0);
+      if (q !== undefined) { tests.push([b, 'contains ', q]); continue; } tests.push([b, 'ear']); cut = k; out.push({tri: [a, b, c], tests, left: L.filter(v => v !== b)}); }
+    if (cut < 0) return out; L.splice(cut, 1); }
+  out.push({tri: [...L], tests: [], left: []}); return out; }
+/*END*/
+const $ = i => document.getElementById(i), PRE = {v: [[1, 0], [9, 2], [9, 8], [5, 4], [1, 8]], star: [[5, 10], [2, 1], [10, 7], [0, 7], [8, 1]], w: [[0, 9], [2, 1], [5, 6], [8, 1], [10, 9], [8, 9], [5, 8], [2, 9]]};
+let P = PRE.v.map(p => [...p]), mode = 'scan', nz = false, k = 5, drag = -1, tm = 0; const C = 50, O = 46, H = 588, g = $('c').getContext('2d'), at = ([x, y]) => [O + x * C, H - O - y * C], nm = i => 'ABCDEFGH'[i], f1 = v => (Math.round(v * 100) / 100).toString().replace('-', '−');
+const PAL = ['#d7b48c', '#9fc0a6', '#c9cf9b', '#e0c5a8', '#8fb3b0', '#c7a67f'];
+function poly(q) { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(...at(p)) : g.moveTo(...at(p))); g.closePath(); }
+function draw() {
+  const ok = simple(P), E = mode === 'ear' && ok ? ears(P) : [], ys = P.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), N = mode === 'scan' ? y1 - y0 + 1 : E.length; k = Math.max(0, Math.min(k, N)); g.clearRect(0, 0, 602, H);
+  let cnt = 0; if (mode === 'scan') for (let y = y0; y <= y1 && y <= y0 + k; y++) for (const x of rowSet(P, y, nz)) { cnt++; const [X, Y] = at([x, y]); g.fillStyle = y === y0 + k ? '#a67c52' : '#b9cdbd'; g.fillRect(X - C / 2, Y - C / 2, C, C); }
+  g.strokeStyle = '#e4e9e1'; g.lineWidth = 1; g.beginPath(); for (let i = -1; i <= 12; i++) { g.moveTo(O + (i - .5) * C, 0); g.lineTo(O + (i - .5) * C, H); g.moveTo(0, H - O - (i - .5) * C); g.lineTo(602, H - O - (i - .5) * C); } g.stroke();
+  g.font = '15px system-ui'; g.fillStyle = '#637568'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (let i = 0; i <= 10; i++) { g.fillText(i, O + i * C, H - 9); g.fillText(i, 10, H - O - i * C); }
+  if (mode === 'ear') { E.slice(0, k).forEach((e, i) => { poly(e.tri.map(v => P[v])); g.fillStyle = PAL[i % 6] + 'cc'; g.fill(); g.strokeStyle = '#203b2d'; g.lineWidth = i === k - 1 ? 4 : 1.5; g.stroke(); const m = [0, 1].map(q => e.tri.reduce((s, v) => s + P[v][q], 0) / 3); g.fillStyle = '#203b2d'; g.font = '700 22px system-ui'; g.fillText(i + 1, ...at(m)); }); }
+  poly(P); g.strokeStyle = '#203b2d'; g.lineWidth = 3; g.stroke();
+  if (mode === 'scan' && k < N) { const y = y0 + k, Y = at([0, y])[1]; g.strokeStyle = '#c0392b'; g.lineWidth = 2; g.beginPath(); g.moveTo(22, Y); g.lineTo(602, Y); g.stroke(); for (const c of crossings(P, y)) { g.beginPath(); g.arc(...at([c.x, y]), 7, 0, 7); g.fillStyle = '#c0392b'; g.fill(); } }
+  P.forEach((p, i) => { const [X, Y] = at(p); g.beginPath(); g.arc(X, Y, 13, 0, 7); g.fillStyle = '#203b2d'; g.fill(); g.fillStyle = '#fff'; g.font = '700 15px system-ui'; g.fillText(nm(i), X, Y + 1); });
+  const A = Math.abs(area2(P)) / 2; let head = '', rows = '';
+  if (mode === 'scan') { const c = k < N ? crossings(P, y0 + k) : [];
+    $('i').innerHTML = k < N ? `<b>Row y = ${y0 + k}</b><br>crossings, sorted: ${c.map(q => f1(q.x)).join(', ')}<br>${nz ? 'directions: ' + c.map(q => q.w > 0 ? '+1' : '−1').join(', ') : 'fill between pairs'}` : `<b>Done:</b> ${cnt} pixels${ok ? `<br>area of the polygon: ${f1(A)}; the pixels on the outline are filled too` : '<br>the polygon crosses itself'}`;
+    head = '<tr><th>y</th><th>filled x</th></tr>'; for (let y = y1; y >= y0; y--) rows += `<tr class="${y === y0 + k ? 'on' : y > y0 + k ? 'off' : ''}"><td>${y}</td><td>${spans(P, y, nz).map(pixels).filter(p => p.length).map(p => p.length > 1 ? `${p[0]} … ${p[p.length - 1]}` : p[0]).join(',&nbsp; ') || 'none'}</td></tr>`; }
+  else { $('i').innerHTML = !ok ? '<b>This polygon crosses itself.</b><br>Ear clipping needs a simple polygon.' : `<b>${P.length} corners: ${P.length - 2} triangles</b><br>${k ? `triangle ${k}: ${E[k - 1].tri.map(nm).join(', ')}` : 'press Step to cut the first ear'}<br>area ${f1(A)}`;
+    head = ok ? '<tr><th>corner</th><th>result</th></tr>' : ''; E.slice(0, Math.max(1, k)).slice(-2).forEach((e, i, a) => { if (k) rows += `<tr class="on"><td colspan="2">Step ${k - a.length + i + 1}</td></tr>` + (e.tests.map(t => `<tr><td>${nm(t[0])}</td><td>${t[1]}${t[2] !== undefined ? nm(t[2]) : ''}</td></tr>`).join('') || '<tr><td colspan="2">3 corners left: the last triangle</td></tr>'); }); }
+  $('h').innerHTML = head; $('t').innerHTML = rows; $('rule').textContent = nz ? 'Rule: nonzero winding' : 'Rule: odd-even'; $('rule').style.visibility = mode === 'scan' ? '' : 'hidden'; for (const b of document.querySelectorAll('[data-m]')) b.className = b.dataset.m === mode ? 'k' : ''; return N; }
+const stop = () => clearInterval(tm); $('st').onclick = () => { stop(); const n = draw(); k = k >= n ? 0 : k + 1; draw(); }; $('re').onclick = () => { stop(); k = 0; draw(); }; $('run').onclick = () => { stop(); k = 0; const n = draw(); tm = setInterval(() => { if (k >= n) return stop(); k++; draw(); }, 700); };
+for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => { stop(); mode = b.dataset.m; k = mode === 'scan' ? 5 : 1; draw(); }; for (const b of document.querySelectorAll('[data-p]')) b.onclick = () => { stop(); P = PRE[b.dataset.p].map(p => [...p]); k = mode === 'scan' ? 99 : 1; draw(); }; $('rule').onclick = () => { nz = !nz; draw(); };
+const cell = e => { const r = $('c').getBoundingClientRect(); return [Math.max(0, Math.min(11, Math.round((e.clientX - r.left - O) / C))), Math.max(0, Math.min(10, Math.round((H - O - e.clientY + r.top) / C)))]; };
+$('c').onpointerdown = e => { const c = cell(e); drag = P.findIndex(p => p[0] === c[0] && p[1] === c[1]); if (drag >= 0) $('c').setPointerCapture(e.pointerId); }; $('c').onpointermove = e => { if (drag < 0) return; const c = cell(e); if (!P.some(p => p[0] === c[0] && p[1] === c[1])) { stop(); P[drag] = c; draw(); } }; $('c').onpointerup = () => { drag = -1; }; draw();
+</script></body></html>

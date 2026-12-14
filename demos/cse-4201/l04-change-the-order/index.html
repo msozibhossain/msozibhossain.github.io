@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The order of transformations</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fc;color:#183a70;font:18px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 16px;display:flex;gap:16px}
+canvas{background:#fff;border:1px solid #c5cfe2;border-radius:6px;display:block}#s{width:312px}.b{background:#fff;border:1px solid #ced7e8;border-radius:10px;padding:11px 14px;margin-bottom:11px}h3{margin:0 0 7px;font-size:18px}
+.l{display:grid;grid-template-columns:78px 1fr 48px;gap:4px 8px;align-items:center}input{width:100%;accent-color:#183a70;height:25px}b{font-variant-numeric:tabular-nums;text-align:right}
+button{font:600 16px system-ui;padding:8px 9px;border:2px solid #183a70;border-radius:8px;background:#fff;color:#183a70;cursor:pointer}button.k{background:#183a70;color:#fff}.r{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+#m{display:flex;align-items:center;gap:10px}#m table{border-left:3px solid;border-right:3px solid;border-radius:6px;font:17px ui-monospace,Menlo,monospace}#m td{padding:3px 8px;text-align:right}.c0{color:#7b8aa5}.c1{color:#c27a16}.c2{color:#2a8a60}.c3{color:#183a70}
+</style></head><body><div><canvas id="c" width="600" height="600"></canvas><div class="r" style="margin-top:12px"><button id="play" class="k">Play</button><input type="range" id="t" min="0" max="3" step="0.01" value="3" style="flex:1"><span id="st" style="width:250px"></span></div></div>
+<div id="s"><div class="b"><div class="r"><button data-x="0">Move the object</button><button data-x="1">Move the axes</button></div></div><div class="b"><h3>Order: press two to exchange</h3><div class="r" id="o"></div></div><div class="b l"><span>Scale</span><input type="range" id="k" min="0.5" max="3" step="0.1" value="1.5"><b id="kv"></b><span>Rotate</span><input type="range" id="a" min="-180" max="180" step="5" value="60"><b id="av"></b><span>Move x</span><input type="range" id="x" min="-6" max="6" step="0.5" value="4"><b id="xv"></b><span>Move y</span><input type="range" id="y" min="-6" max="6" step="0.5" value="1"><b id="yv"></b></div>
+<div class="b"><h3 id="f"></h3><div id="m"></div></div><div class="b" id="p"></div></div><script>
+/*LOGIC*/
+const mul = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
+const OPS = {S: (v, f) => { const k = 1 + (v.k - 1) * f; return [[k, 0, 0], [0, k, 0], [0, 0, 1]]; }, T: (v, f) => [[1, 0, v.x * f], [0, 1, v.y * f], [0, 0, 1]],
+  R: (v, f) => { const t = v.a * f * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; }};
+// order: the operation done first stands first; with column vectors every next matrix goes on the LEFT
+const compose = (order, v, t = 3) => order.reduce((M, o, i) => mul(OPS[o](v, Math.max(0, Math.min(1, t - i))), M), [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+const apply = (M, [x, y]) => [M[0][0] * x + M[0][1] * y + M[0][2], M[1][0] * x + M[1][1] * y + M[1][2]];
+const inv = M => { const [[a, b, x], [c, d, y]] = M, D = a * d - b * c; return [[d / D, -b / D, (b * y - d * x) / D], [-c / D, a / D, (c * x - a * y) / D], [0, 0, 1]]; };
+/*END*/
+const $ = i => document.getElementById(i), g = $('c').getContext('2d'), U = 30, HOUSE = [[0, 0], [2, 0], [2, 1.4], [1, 2.4], [0, 1.4]], NAME = {S: 'Scale', R: 'Rotate', T: 'Move'}; let ord = ['S', 'R', 'T'], sel = -1, tm = 0, axes = false; const Q = [2, 1.4];
+const at = ([x, y]) => [300 + x * U, 300 - y * U], num = v => { const r = Math.round(v * 100) / 100; return (Object.is(r, -0) ? 0 : r).toFixed(2).replace('-', '−'); };
+function house(M, fill, line, w, dash) { g.beginPath(); HOUSE.forEach((p, i) => { const q = at(apply(M, p)); i ? g.lineTo(...q) : g.moveTo(...q); }); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } g.setLineDash(dash ? [6, 5] : []); g.strokeStyle = line; g.lineWidth = w; g.stroke(); g.setLineDash([]); const d = at(apply(M, HOUSE[0])); g.beginPath(); g.arc(...d, 5, 0, 7); g.fillStyle = line; g.fill(); }
+function draw() {
+  const v = {k: +$('k').value, a: +$('a').value, x: +$('x').value, y: +$('y').value}, t = +$('t').value, M = compose(ord, v, t), full = compose(ord, v);
+  $('kv').textContent = v.k.toFixed(1); $('av').textContent = String(v.a).replace('-', '−') + '°'; $('xv').textContent = num(v.x).slice(0, -1); $('yv').textContent = num(v.y).slice(0, -1);
+  g.clearRect(0, 0, 600, 600); g.strokeStyle = '#e6ebf5'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 20; i++) { g.moveTo(i * U, 0); g.lineTo(i * U, 600); g.moveTo(0, i * U); g.lineTo(600, i * U); } g.stroke();
+  g.strokeStyle = '#9aa9c4'; g.lineWidth = 2; g.beginPath(); g.moveTo(300, 0); g.lineTo(300, 600); g.moveTo(0, 300); g.lineTo(600, 300); g.stroke(); g.fillStyle = '#63748e'; g.font = '15px system-ui'; for (let i = -8; i <= 8; i += 4) if (i) { g.fillText(String(i).replace('-', '−'), 300 + i * U - 6, 318); g.fillText(String(i).replace('-', '−'), 306, 300 - i * U + 5); }
+  house(compose([], v), '#e3e8f2', '#7b8aa5', 2); if (axes) { const f = (a, b, c, w) => { g.beginPath(); g.moveTo(...at(a)); g.lineTo(...at(b)); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }; const o = apply(M, [0, 0]); for (let i = -3; i <= 9; i++) { f(apply(M, [i, -3]), apply(M, [i, 9]), '#c27a1633', 1.5); f(apply(M, [-3, i]), apply(M, [9, i]), '#c27a1633', 1.5); } f(o, apply(M, [5, 0]), '#c27a16', 4); f(o, apply(M, [0, 5]), '#c27a16', 4); g.fillStyle = '#c27a16'; g.font = '700 18px system-ui'; const lx = at(apply(M, [5.5, 0])), ly = at(apply(M, [0, 5.5])); g.fillText('x’', lx[0] - 6, lx[1] + 6); g.fillText('y’', ly[0] - 6, ly[1] + 6); house(compose([], v), '#183a7044', '#183a70', 3.5); }
+  else { if (t > 1) house(compose(ord, v, 1), null, '#c27a16', 2, true); if (t > 2) house(compose(ord, v, 2), null, '#2a8a60', 2, true); house(M, '#183a7044', '#183a70', 3.5); }
+  { const q = at(axes ? Q : apply(M, Q)); g.beginPath(); g.arc(...q, 7, 0, 7); g.fillStyle = '#b3261e'; g.fill(); g.font = '700 17px system-ui'; g.fillText('P', q[0] + 9, q[1] - 6); }
+  $('o').innerHTML = ord.map((o, i) => `<button data-i="${i}" class="${i === sel ? 'k' : ''}">${i + 1} ${NAME[o]}</button>`).join('');
+  $('st').innerHTML = t === 0 ? '<span class="c0">the original house</span>' : `<span class="c${Math.ceil(t)}">after step ${Math.ceil(t)}: ${NAME[ord[Math.ceil(t) - 1]]}</span>`;
+  const bar = { S: 'S̄', R: 'R̄', T: 'T̄' }, N = axes ? inv(full) : full; $('f').textContent = axes ? 'x’ y’ from x y: ' + ord.map(o => bar[o]).join(' · ') : 'M = ' + [...ord].reverse().join(' · '); $('m').innerHTML = `<table>${N.map(r => `<tr>${r.map(x => `<td>${num(x)}</td>`).join('')}</tr>`).join('')}</table>`;
+  $('p').innerHTML = axes ? `P stays at (2, 1.4). In the new axes it has the coordinates <b>(${apply(N, Q).map(num).join(', ')})</b>.` : `P (2, 1.4) moves to <b>(${apply(full, Q).map(num).join(', ')})</b>.`; for (const b of document.querySelectorAll('[data-x]')) b.className = (b.dataset.x === '1') === axes ? 'k' : ''; }
+for (const b of document.querySelectorAll('[data-x]')) b.onclick = () => { axes = b.dataset.x === '1'; draw(); };
+const stop = () => { clearInterval(tm); $('play').textContent = 'Play'; tm = 0; };
+$('play').onclick = () => { if (tm) return stop(); $('t').value = 0; $('play').textContent = 'Stop'; tm = setInterval(() => { $('t').value = +$('t').value + .02; if (+$('t').value >= 3) stop(); draw(); }, 25); };
+$('o').onclick = e => { const i = e.target.dataset.i; stop(); if (i === undefined) return; if (sel < 0) sel = +i; else { [ord[sel], ord[i]] = [ord[i], ord[sel]]; sel = -1; } draw(); };
+for (const i of 'kaxy') $(i).oninput = draw; $('t').oninput = () => { stop(); draw(); }; draw();
+</script></body></html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Polygon clipping</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#F4F8F7;color:#073B44;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:16px;display:flex;flex-direction:column;gap:10px}canvas{display:block;background:#fff;border:1px solid #D8E6E5;border-radius:8px;touch-action:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 16px/1 inherit;font-family:inherit;padding:10px 14px;border:1.5px solid #073B44;border-radius:8px;background:#fff;color:#073B44;cursor:pointer}
+button.on{background:#073B44;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #A8813C;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:46px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:150px;height:26px;accent-color:#A8813C;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#A8813C}
+.box{background:#fff;border:1px solid #D8E6E5;border-radius:8px;padding:10px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}b.a{color:#A8813C}.k{font-weight:700}
+</style></head><body>
+<div class="row"><button id="t0">Sutherland–Hodgman</button><button id="t1">Weiler–Atherton</button><span class="grow"></span><span class="k">Polygon</span><button id="p0">Triangle</button><button id="p1">Two prongs</button><button id="p2">Star</button></div>
+<canvas id="c" width="928" height="452"></canvas>
+<div class="row"><label><span id="sl"></span> <input type="range" id="st" min="0" max="4" step="1" value="4" style="width:260px"><output id="st_o"></output></label><span class="k" id="nm"></span></div>
+<div class="box mono grow" id="info"></div>
+<script id="logic">
+const W=[0,0,10,8],EDGES=['left','right','bottom','top'],eps=1e-9;
+const SHAPES=[[[2,2],[14,5],[6,14]],[[14,1],[4,1],[4,3],[12,3],[12,5],[4,5],[4,7],[14,7]],Array.from({length:10},(_,i)=>{const a=Math.PI/2-i*Math.PI/5,r=i%2?2.9:6.6;return[Math.round((8.5+r*Math.cos(a))*10)/10,Math.round((5+r*Math.sin(a))*10)/10]})];
+function clipEdge(poly,k,w){const ins=p=>k===0?p[0]>=w[0]:k===1?p[0]<=w[2]:k===2?p[1]>=w[1]:p[1]<=w[3],cut=(s,p)=>{if(k<2){const x=k?w[2]:w[0];return[x,s[1]+(p[1]-s[1])*(x-s[0])/(p[0]-s[0])]}const y=k===2?w[1]:w[3];return[s[0]+(p[0]-s[0])*(y-s[1])/(p[1]-s[1]),y]};
+  const out=[];poly.forEach((p,i)=>{const s=poly[(i+poly.length-1)%poly.length];if(ins(p)){if(!ins(s))out.push(cut(s,p));out.push(p)}else if(ins(s))out.push(cut(s,p))});return out}
+function suthHodg(poly,w,n=4){for(let k=0;k<n&&poly.length;k++)poly=clipEdge(poly,k,w);return poly}
+const signed=p=>p.reduce((s,q,i)=>{const n=p[(i+1)%p.length];return s+q[0]*n[1]-n[0]*q[1]},0)/2;
+const inside=(p,w)=>p[0]>w[0]+eps&&p[0]<w[2]-eps&&p[1]>w[1]+eps&&p[1]<w[3]-eps;
+// Weiler-Atherton against a rectangle; both outlines are traced clockwise. Returns the pieces and the trace.
+function weiler(sub,w){if(signed(sub)>0)sub=[...sub].reverse();const win=[[w[0],w[1]],[w[0],w[3]],[w[2],w[3]],[w[2],w[1]]],peri=p=>Math.abs(p[0]-w[0])<1e-7&&p[1]<w[3]-1e-9?p[1]-w[1]:Math.abs(p[1]-w[3])<1e-7&&p[0]<w[2]-1e-9?w[3]-w[1]+p[0]-w[0]:Math.abs(p[0]-w[2])<1e-7&&p[1]>w[1]+1e-9?w[3]-w[1]+w[2]-w[0]+w[3]-p[1]:2*(w[3]-w[1])+w[2]-w[0]+w[2]-p[0];
+  const S=[],X=[];sub.forEach((a,i)=>{const b=sub[(i+1)%sub.length],d=[b[0]-a[0],b[1]-a[1]];S.push({p:a});let u1=0,u2=1,ok=true;[[-d[0],a[0]-w[0]],[d[0],w[2]-a[0]],[-d[1],a[1]-w[1]],[d[1],w[3]-a[1]]].forEach(([p,q])=>{if(p<0)u1=Math.max(u1,q/p);else if(p>0)u2=Math.min(u2,q/p);else if(q<=0)ok=false});
+    if(!ok||u2-u1<1e-9)return;if(u1>1e-9&&u1<1-1e-9){const x={p:[a[0]+u1*d[0],a[1]+u1*d[1]],t:'in'};S.push(x);X.push(x)}if(u2>1e-9&&u2<1-1e-9){const x={p:[a[0]+u2*d[0],a[1]+u2*d[1]],t:'out'};S.push(x);X.push(x)}});
+  if(!X.length)return{pieces:sub.every(p=>inside(p,w))?[sub]:[],X,trace:[]};const T=[...win.map(p=>({p})),...X].sort((a,b)=>peri(a.p)-peri(b.p)),used=new Set(),pieces=[],trace=[];
+  for(const e of X.filter(x=>x.t==='in')){if(used.has(e))continue;const out=[];let cur=e,guard=0;do{used.add(cur);let i=S.indexOf(cur);out.push(cur.p);for(;;){i=(i+1)%S.length;trace.push([out[out.length-1],S[i].p,'subject']);out.push(S[i].p);if(S[i].t==='out'){cur=S[i];break}if(guard++>500)break}
+      let j=T.indexOf(cur);for(;;){j=(j+1)%T.length;trace.push([out[out.length-1],T[j].p,'window']);if(T[j].t==='in'){cur=T[j];break}out.push(T[j].p);if(guard++>500)break}}while(cur!==e&&guard<500);pieces.push(out)}return{pieces,X,trace}}
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#073B44',ACC='#A8813C',RULE='#D8E6E5';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+
+const cv=$('c'),g=cv.getContext('2d');let tab=0,poly=SHAPES[1].map(p=>[...p]),sh=1,drag=-1;const S={k:29,ox:215,oy:412},px=p=>[S.ox+p[0]*S.k,S.oy-p[1]*S.k],f=n=>(Math.round(n*100)/100).toString(),P=p=>`(${f(p[0])}, ${f(p[1])})`;
+function path(p,c=true){g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));if(c)g.closePath()}
+function txt(s,x,y,c=INK,w='600 16px system-ui',a='left'){g.font=w;g.textAlign=a;g.fillStyle=c;g.fillText(s,x,y)}
+function seg(a,b,c,w){const A=px(a),B=px(b),t=Math.atan2(B[1]-A[1],B[0]-A[0]),l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<1)return;g.strokeStyle=c;g.lineWidth=w;path([A,B],false);g.stroke();if(l>22){const m=[(A[0]+B[0])/2,(A[1]+B[1])/2];path([[m[0]+9*Math.cos(t),m[1]+9*Math.sin(t)],[m[0]+9*Math.cos(t+2.4),m[1]+9*Math.sin(t+2.4)],[m[0]+9*Math.cos(t-2.4),m[1]+9*Math.sin(t-2.4)]]);g.fillStyle=c;g.fill()}}
+function draw(init){const wa=weiler(poly,W),st=$('st');if(init){st.max=tab?wa.trace.length:4;st.value=st.max}$('st_o').textContent=st.value;const n=+st.value;[0,1].forEach(i=>$('t'+i).className=i===tab?'on':'');[0,1,2].forEach(i=>$('p'+i).className=i===sh?'on':'');$('sl').textContent=tab?'Steps of the trace':'Window edges done';
+  g.clearRect(0,0,928,452);g.strokeStyle=RULE;g.lineWidth=1;for(let x=-7;x<=24;x++){path([px([x,-1]),px([x,14])],false);g.stroke()}for(let y=-1;y<=14;y++){path([px([-7,y]),px([24,y])],false);g.stroke()}
+  g.strokeStyle='#D12F2F';g.lineWidth=3;const a=px([0,8]);g.strokeRect(a[0],a[1],290,232);txt('window',a[0]+4,a[1]+252,'#D12F2F');
+  path(poly.map(px));g.fillStyle='rgba(120,130,140,.12)';g.fill();g.strokeStyle='#8A94A0';g.lineWidth=2;g.stroke();let s;
+  if(!tab){const q=suthHodg(poly,W,n);if(q.length){path(q.map(px));g.fillStyle='rgba(30,127,79,.25)';g.fill();g.strokeStyle='#1E7F4F';g.lineWidth=4;g.stroke();q.forEach(p=>{g.beginPath();g.arc(...px(p),5,0,7);g.fillStyle='#1E7F4F';g.fill()})}
+    $('nm').textContent=n?'after '+EDGES.slice(0,n).join(', '):'the polygon as given';const l=q.map(P);s=`one list of ${q.length} vertices\n`+l.slice(0,6).join(' ')+'\n'+l.slice(6,12).join(' ');const A=Math.abs(wa.pieces.reduce((t,p)=>t+Math.abs(signed(p)),0)),two=n===4&&wa.pieces.length>1;if(two)s+=`\n${wa.pieces.length} separate pieces, joined by extra edges along the window border`}
+  else{if(n===wa.trace.length)wa.pieces.forEach(p=>{path(p.map(px));g.fillStyle='rgba(30,127,79,.25)';g.fill()});wa.trace.slice(0,n).forEach(([a,b,w])=>seg(a,b,w==='window'?'#D9822B':'#1E7F4F',5));
+    wa.X.forEach(x=>{const q=px(x.p);g.beginPath();g.arc(...q,7,0,7);g.fillStyle=x.t==='in'?'#2B62A8':'#C2502F';g.fill();txt(x.t,q[0]+9,q[1]-8,g.fillStyle,'700 16px system-ui')});$('nm').textContent='green: along the polygon   orange: along the window';
+    s=`${wa.X.length} crossings. At “out” turn right and follow the window clockwise to the next “in”.\n`+(n===wa.trace.length?wa.pieces.map((p,i)=>`piece ${i+1}: ${p.map(P).join(' ')}`).slice(0,3).join('\n')||'nothing is visible':'move the slider to the end to see the pieces')}
+  poly.forEach((p,i)=>{const q=px(p);g.beginPath();g.arc(...q,7,0,7);g.fillStyle=INK;g.fill();if(sh<2)txt('P'+(i+1),q[0]+10,q[1]+20)});$('info').textContent=s+(s.split('\n').length<4?'\nDrag a vertex to change the polygon.':'')}
+const at=e=>{const r=cv.getBoundingClientRect();return[((e.clientX-r.left)*928/r.width-S.ox)/S.k,(S.oy-(e.clientY-r.top)*452/r.height)/S.k]};
+cv.onpointerdown=e=>{const p=at(e);drag=poly.findIndex(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<1);if(drag>=0)cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(drag<0)return;const p=at(e),c=(v,a,b)=>Math.min(b,Math.max(a,v));poly[drag]=[Math.round(c(p[0],-6,23)*2)/2+.01,Math.round(c(p[1],-.5,14)*2)/2+.01];draw(true)};cv.onpointerup=cv.onpointercancel=()=>drag=-1;
+[0,1].forEach(i=>$('t'+i).onclick=()=>{tab=i;draw(true)});[0,1,2].forEach(i=>$('p'+i).onclick=()=>{sh=i;poly=SHAPES[i].map(p=>[...p]);draw(true)});$('st').oninput=()=>draw();tab=1;draw(true);
+</script></body></html>

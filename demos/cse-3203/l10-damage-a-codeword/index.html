@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Hamming distance</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f7f7f9;color:#222a3a;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:16px 18px}
+h1{font-size:22px;margin:0 0 10px}.b{background:#fff;border:1px solid #d6d9e2;border-radius:10px;padding:11px 14px}.r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:600 16px system-ui;padding:8px 13px;border:2px solid #2d3a5c;border-radius:8px;background:#fff;color:#2d3a5c;cursor:pointer}button.k{background:#2d3a5c;color:#fff}button:disabled{opacity:.4}
+.m{font-family:ui-monospace,Menlo,Consolas,monospace}b.g{color:#1d7a46}b.x{color:#b3261e}input[type=range]{accent-color:#2d3a5c}label{display:flex;gap:8px;align-items:center}
+.bit{width:50px;height:54px;border:2px solid #9aa3b8;border-radius:8px;background:#fff;font:700 25px ui-monospace,Menlo,monospace;padding:0;color:#222a3a}.bit.p{background:#e8edf7}.bit.e{border-color:#b3261e;background:#fbe1de;color:#b3261e}
+table{border-collapse:collapse;width:100%}td,th{padding:9px 10px;text-align:left;border-bottom:1px solid #e3e5ec;font-size:19px}tr.near td{background:#e2f2e7}tr.sent td:first-child{border-left:6px solid #d18b00}.w{font:700 22px ui-monospace,Menlo,monospace;letter-spacing:3px}.w i{font-style:normal;color:#b3261e;text-decoration:underline}.v{font-size:20px;min-height:104px;margin-top:14px}
+</style></head><body><h1>Send a codeword, damage it, and let the receiver decide</h1>
+<div class="r" style="margin-bottom:12px"><span id="cs" class="r"></span></div><div class="r" style="margin-bottom:12px">Send dataword: <span id="dw" class="r"></span></div>
+<div class="b"><div class="r">Received word (click a bit to damage it): <span id="rx" class="r"></span><button id="z">Repair all</button></div></div>
+<div class="b" style="margin-top:14px"><table><thead><tr><th>dataword</th><th>valid codeword</th><th>distance from the received word</th></tr></thead><tbody id="t"></tbody></table></div><div class="b v" id="v"></div><script>
+/*LOGIC*/
+const CODES = [{name: 'C(3, 2)', w: ['000', '011', '101', '110']}, {name: 'C(5, 2)', w: ['00000', '00111', '11001', '11110']}, {name: 'C(8, 2)', w: ['00000000', '00011111', '11100011', '11111100']}];
+const D = ['00', '01', '10', '11'], dist = (a, b) => [...a].filter((c, i) => c !== b[i]).length;
+const dmin = w => Math.min(...w.flatMap((a, i) => w.slice(i + 1).map(b => dist(a, b))));
+function decide(w, sent, rx) { const d = w.map(c => dist(c, rx)), m = Math.min(...d), near = d.flatMap((x, i) => x === m ? [i] : []), dm = dmin(w), t = Math.floor((dm - 1) / 2);
+  const errors = dist(w[sent], rx), valid = m === 0; return {d, m, near, dm, s: dm - 1, t, errors, valid, fooled: valid && errors > 0, right: near.length === 1 && near[0] === sent, within: m <= t}; }
+/*END*/
+const $ = i => document.getElementById(i); let c = 1, s = 1, rx = '00101';
+const set = (k, i) => { c = k; s = i; rx = CODES[c].w[s]; draw(); };
+function draw() {
+  const w = CODES[c].w, r = decide(w, s, rx);
+  $('cs').innerHTML = CODES.map((k, i) => `<button class="${i === c ? 'k' : ''}" data-i="${i}">${k.name}, d<sub>min</sub> = ${dmin(k.w)}</button>`).join(''); [...$('cs').children].forEach((b, i) => b.onclick = () => set(i, s));
+  $('dw').innerHTML = D.map((d, i) => `<button class="${i === s ? 'k' : ''}">${d}</button>`).join('') + ` sent as <span class="w">${w[s]}</span>`; [...$('dw').querySelectorAll('button')].forEach((b, i) => b.onclick = () => set(c, i));
+  $('rx').innerHTML = [...rx].map((b, i) => `<button class="bit ${b !== w[s][i] ? 'e' : ''}">${b}</button>`).join(''); [...$('rx').children].forEach((b, i) => b.onclick = () => { rx = rx.slice(0, i) + (1 - rx[i]) + rx.slice(i + 1); draw(); });
+  $('t').innerHTML = w.map((x, i) => `<tr class="${r.near.includes(i) ? 'near' : ''} ${i === s ? 'sent' : ''}"><td>${D[i]}</td><td class="w">${[...x].map((b, j) => b !== rx[j] ? `<i>${b}</i>` : b).join('')}</td><td>${r.d[i]}${r.near.includes(i) ? ', the nearest' : ''}</td></tr>`).join('');
+  const fix = r.valid ? '' : r.near.length > 1 ? 'Correcting: two or more codewords are equally near, so the receiver cannot choose.' : `Correcting: it takes the nearest, ${w[r.near[0]]}: <b class="${r.right ? 'g' : 'x'}">${r.right ? 'right' : 'wrong, dataword ' + D[r.near[0]]}</b>.`;
+  $('v').innerHTML = `${r.errors} bit${r.errors === 1 ? '' : 's'} damaged. ` + (r.valid ? (r.fooled ? '<b class="x">The word is valid, so the error is not detected.</b>' : '<b class="g">The word is valid: accepted.</b>') : `<b class="g">Not a valid codeword: error detected.</b><br>${fix}`) + `<br><span style="color:#666f82">This code always detects up to ${r.s} and can correct up to ${r.t} wrong bit${r.t === 1 ? '' : 's'}.</span>`;
+}
+$('z').onclick = () => { rx = CODES[c].w[s]; draw(); }; draw();
+</script></body></html>

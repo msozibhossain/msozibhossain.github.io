@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>AM, FM and PM</title><style>
+*{box-sizing:border-box}body{margin:0;background:#faf7ef;color:#103c35;font:17px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+canvas{display:block;background:#fff;border:1px solid #d3ddd3;border-radius:8px}.r{display:flex;gap:14px;margin-bottom:10px;align-items:center;white-space:nowrap}
+button{font:600 18px system-ui;padding:8px 18px;border:2px solid #103c35;border-radius:8px;background:#fff;color:#103c35;cursor:pointer}button.on{background:#103c35;color:#fff}label{display:flex;gap:8px;align-items:center;font-weight:600}input{width:170px;height:28px;accent-color:#103c35}label b{min-width:44px;font-size:19px}
+.o{display:flex;gap:10px;margin-top:10px}.o div{flex:1;background:#fff;border:1px solid #d3ddd3;border-radius:8px;padding:8px 12px;font-size:16px}.o strong{display:block;font-size:22px}.bad strong{color:#b3261e}
+</style></head><body><div class="r"><button id="AM">AM</button><button id="FM">FM</button><button id="PM">PM</button><label><span id="dt"></span><input id="d" type="range"><b id="dv"></b></label><label>Message frequency <input id="f" type="range" min="1" max="5" value="2"><b id="fv"></b></label></div>
+<canvas id="c" width="924" height="532"></canvas><div class="o" id="o"></div><script>
+/*LOGIC*/
+const FC = 64, N = 4096;                                                   // carrier cycles in the window, samples for the spectrum
+const wave = (m, d, f, u) => { const w = 2 * Math.PI; return m === 'AM' ? (1 + d * Math.sin(w * f * u)) * Math.sin(w * FC * u) : m === 'FM' ? Math.sin(w * FC * u - d * (Math.cos(w * f * u) - 1)) : Math.sin(w * FC * u + d * Math.sin(w * f * u)); };
+function spectrum(m, d, f) { const x = Array.from({length: N}, (_, i) => wave(m, d, f, i / N)), o = []; for (let k = 0; k <= 2 * FC; k++) { let a = 0, b = 0; for (let i = 0; i < N; i++) { const t = 2 * Math.PI * k * i / N; a += x[i] * Math.cos(t); b += x[i] * Math.sin(t); } o.push(2 / N * Math.hypot(a, b)); } return o; }     // amplitude at k cycles
+const band = (m, d, f) => m === 'AM' ? 2 * f : 2 * (1 + d) * f;              // Carson: deviation d·f on each side, and one f more
+function inside(s, B) { let a = 0, t = 0; s.forEach((v, k) => { t += v * v; if (Math.abs(k - FC) <= B / 2 + 1e-9) a += v * v; }); return a / t; }
+/*END*/
+const $ = i => document.getElementById(i), g = $('c').getContext('2d'); let mode = 'FM', mem = {AM: .7, FM: 3, PM: 3};
+for (const m of ['AM', 'FM', 'PM']) $(m).onclick = () => { mode = m; setup(); draw(); };
+function setup() { const d = $('d'); d.min = 0; d.max = mode === 'AM' ? 1.5 : 6; d.step = mode === 'AM' ? .05 : .1; d.value = mem[mode]; }
+$('d').oninput = $('f').oninput = draw;
+function draw() {
+  const d = +$('d').value, f = +$('f').value, X = 100, W = 800, u = i => X + i * W; mem[mode] = d; for (const m of ['AM', 'FM', 'PM']) $(m).className = m === mode ? 'on' : ''; $('dt').textContent = mode === 'AM' ? 'Index m' : 'Index β'; $('dv').textContent = d.toFixed(mode === 'AM' ? 2 : 1); $('fv').textContent = f;
+  g.clearRect(0, 0, 924, 532); g.textBaseline = 'middle'; g.font = '700 17px system-ui'; g.fillStyle = '#103c35'; g.textAlign = 'left'; g.fillText('Message', 10, 66); g.fillText(mode, 10, 208); g.fillText('Spectrum', 10, 410);
+  const ax = y => { g.strokeStyle = '#b4c2b6'; g.lineWidth = 1; g.beginPath(); g.moveTo(X, y); g.lineTo(X + W, y); g.stroke(); }, line = (h, y, a, c, w, n, dash) => { g.setLineDash(dash || []); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i <= n; i++) { const yy = y - a * h(i / n); i ? g.lineTo(u(i / n), yy) : g.moveTo(u(0), yy); } g.stroke(); g.setLineDash([]); };
+  // half of the window is drawn so that single waves can be seen
+  const z = t => t / 2, env = t => 1 + d * Math.sin(2 * Math.PI * f * z(t)), a = mode === 'AM' ? 62 / (1 + d) : 56; ax(66); ax(208); line(t => Math.sin(2 * Math.PI * f * z(t)), 66, 40, '#b07d12', 4, 400); line(t => wave(mode, d, f, z(t)), 208, a, '#103c35', 2, 3000);
+  if (mode === 'AM') { line(env, 208, a, '#c23b22', 2.5, 400, [8, 5]); line(t => -env(t), 208, a, '#c23b22', 2.5, 400, [8, 5]); }
+  const s = spectrum(mode, d, f), top = Math.max(...s), k0 = FC - 44, k1 = FC + 44, x = k => X + (k - k0) / (k1 - k0) * W, B = band(mode, d, f), y0 = 470; ax(y0); g.fillStyle = 'rgba(188,164,108,.28)'; g.fillRect(x(FC - B / 2) - 4, 320, x(FC + B / 2) - x(FC - B / 2) + 8, y0 - 320);
+  g.strokeStyle = '#103c35'; g.lineWidth = 5; s.forEach((v, k) => { if (k >= k0 && k <= k1 && v > .004) { g.beginPath(); g.moveTo(x(k), y0); g.lineTo(x(k), y0 - 140 * v / top); g.stroke(); } });
+  g.textAlign = 'center'; g.font = '16px system-ui'; g.fillStyle = '#4b655b'; g.fillText('carrier', x(FC), 490); g.font = '600 17px system-ui'; g.fillStyle = '#8a6410'; const L = x(FC - B / 2) - 4, R = x(FC + B / 2) + 4; g.strokeStyle = '#8a6410'; g.lineWidth = 2; g.beginPath(); g.moveTo(L, 508); g.lineTo(R, 508); g.moveTo(L, 502); g.lineTo(L, 514); g.moveTo(R, 502); g.lineTo(R, 514); g.stroke(); g.textAlign = 'left'; g.fillText(`B = ${B.toFixed(1).replace('.0', '')}`, Math.min(R + 12, 830), 508);
+  const side = d * d / 2 / (1 + d * d / 2), n = (v) => v.toFixed(1).replace('.0', '');
+  $('o').innerHTML = (mode === 'AM' ? [[d > 1 ? 'bad' : '', 'Envelope', d > 1 ? 'crosses zero' : 'follows the message', d > 1 ? 'over-modulated: distorted' : 'm is not above 1'], ['', 'Bandwidth 2B', `2 × ${f} = ${2 * f}`, 'two side frequencies'], ['', 'Power of the sidebands', (side * 100).toFixed(1) + ' %', 'of the whole signal']]
+    : [['', 'Deviation Δf', `${n(d)} × ${f} = ${n(d * f)}`, 'β times the message frequency'], ['', 'Bandwidth 2(1 + β)B', `2 × ${n(1 + d)} × ${f} = ${n(B)}`, 'Carson’s rule, the shaded part'], ['', 'Power inside it', (inside(s, B) * 100).toFixed(1) + ' %', 'measured from the spectrum']]).map(([c, a, b, e]) => `<div class="${c}">${a}<strong>${b}</strong>${e}</div>`).join('');
+}
+setup(); draw();
+</script></body></html>

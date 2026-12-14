@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>AVR status register</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;background:#f7f4fa;color:#302044;font:18px/1.35 system-ui,Arial,sans-serif;display:flex;flex-direction:column;align-items:center}
+svg{width:min(100vw,146vh);flex:1;min-height:0}text{font-family:system-ui,Arial,sans-serif}g[style*=mono] text{font-family:inherit}
+.bar{display:flex;gap:10px 14px;padding:6px 12px 14px;flex-wrap:wrap;justify-content:center;align-items:center}
+button{font:600 18px system-ui,Arial;padding:9px 18px;border:2px solid #302044;border-radius:10px;background:#fff;color:#302044;cursor:pointer}
+button.on,button.main{background:#302044;color:#fff}input[type=range]{width:125px;height:30px;accent-color:#302044}label{display:flex;gap:8px;align-items:center;font-weight:600}
+</style>
+<svg id="v" viewBox="0 0 960 580"></svg>
+<div class="bar"><button id="add" class="on">ADD</button><button id="sub">SUB</button><label>R16 <input id="a" type="range" min="0" max="255" value="92"></label><label>R17 <input id="b" type="range" min="0" max="255" value="61"></label>
+<button data-e="B7,49,0">Carry</button><button data-e="5C,3D,0">Overflow</button><button data-e="39,5A,1">Borrow</button></div>
+<script>
+const hex=(v,w=2)=>v.toString(16).toUpperCase().padStart(w,'0');
+
+// Logic: 8-bit ADD / SUB of the AVR with the six arithmetic flags, from the bit equations of the data sheet.
+const sgn=v=>v>127?v-256:v;
+function alu(a,b,sub){
+  const r=(sub?a-b:a+b)&255,c=sub?((~a&b)|((~a|b)&r))&255:((a&b)|((a|b)&~r))&255;        // c: carry (or borrow) out of every bit
+  const N=r>>7,V=sub?((a^b)&(a^r))>>7:((~(a^b))&(a^r))>>7&1,C=c>>7;
+  return {r,c,H:c>>3&1,S:N^V,V,N,Z:+(r===0),C};
+}
+// ---- ui
+const $=i=>document.getElementById(i),INK='#302044',ACC='#d9bf7f',PALE='#e5deed',SOFT='#d5cae0',DARK='#8a6a1e';
+const T=(x,y,s,z=18,o='')=>`<text x="${x}" y="${y}" font-size="${z}" fill="${INK}" ${o}>${s}</text>`;
+const R=(x,y,w,h,f='#fff',s=INK,k=2,r=8)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" stroke="${s}" stroke-width="${k}"/>`;
+const BOLD='font-weight="700"',MID='text-anchor="middle"',END='text-anchor="end"';
+let sub=false;
+function draw(){
+  const a=+$('a').value,b=+$('b').value,q=alu(a,b,sub);let g='';const X=330,dx=56,op=sub?'−':'+';
+  const row=(y,l,v,f,ink=INK,hl)=>{g+=T(40,y+31,l,20,BOLD);for(let i=0;i<8;i++){const bit=v>>(7-i)&1,on=hl&&(i===0||i===4);g+=R(X+i*dx+(i>3?12:0),y,50,44,on?ACC:f,INK,on?4:2,6)+`<text x="${X+i*dx+(i>3?12:0)+25}" y="${y+30}" font-size="23" font-weight="700" text-anchor="middle" fill="${on?INK:ink}">${bit}</text>`;}};
+  const val=(y,v)=>g+=T(812,y+20,'$'+hex(v),21,BOLD)+T(812,y+42,`${v} or ${sgn(v)}`,17);
+  for(let i=0;i<8;i++)g+=T(X+i*dx+(i>3?12:0)+25,24,7-i,17,MID);
+  row(34,sub?'borrow out of bit':'carry out of bit',q.c,PALE,INK,true);row(90,'R16',a,'#fff');row(146,op+' R17',b,'#fff');g+=`<line x1="40" y1="203" x2="930" y2="203" stroke="${INK}" stroke-width="3"/>`;row(216,'result in R16',q.r,INK,'#fff');
+  val(90,a);val(146,b);val(216,q.r);g+=T(812,62,'bit 7 → C',17)+T(812,26,'bit 3 → H',17);
+  const F=[['H','half carry',q.H?'out of bit 3':'none from bit 3'],['S','N xor V',q.S?'true sign: −':'true sign: +'],['V','overflow',q.V?'signed wrong':'signed right'],['N','negative',q.N?'bit 7 is 1':'bit 7 is 0'],['Z','zero',q.Z?'result is 0':'result is not 0'],['C',sub?'borrow':'carry',q.C?'unsigned wrong':'unsigned right']];
+  F.forEach(([k,n,w],i)=>{const x=40+i*149,on=q[k];g+=R(x,288,138,142,on?INK:'#fff',INK,3,12)+`<g fill="${on?'#fff':INK}" text-anchor="middle"><text x="${x+69}" y="332" font-size="33" font-weight="700">${k} = ${on}</text><text x="${x+69}" y="368" font-size="18" font-weight="600">${n}</text><text x="${x+69}" y="402" font-size="16">${w}</text></g>`;});
+  const tu=sub?a-b:a+b,ts=sub?sgn(a)-sgn(b):sgn(a)+sgn(b);
+  g+=R(40,450,883,110,PALE,PALE,0,12)+T(60,490,`Unsigned: ${a} ${op} ${b} = ${tu}`,22)+T(905,490,q.C?`R16 shows ${q.r}: wrong, C = 1`:'R16 is right, C = 0',22,BOLD+' '+END)+T(60,534,`Signed: ${sgn(a)} ${op} ${sgn(b)<0?'('+sgn(b)+')':sgn(b)} = ${ts}`,22)+T(905,534,q.V?`R16 shows ${sgn(q.r)}: wrong, V = 1`:'R16 is right, V = 0',22,BOLD+' '+END);
+  $('v').innerHTML=g;$('add').className=sub?'':'on';$('sub').className=sub?'on':'';
+}
+$('a').oninput=$('b').oninput=draw;$('add').onclick=()=>{sub=false;draw()};$('sub').onclick=()=>{sub=true;draw()};
+document.querySelectorAll('[data-e]').forEach(x=>x.onclick=()=>{const [a,b,s]=x.dataset.e.split(',');$('a').value=parseInt(a,16);$('b').value=parseInt(b,16);sub=s==='1';draw()});draw();
+</script></html>

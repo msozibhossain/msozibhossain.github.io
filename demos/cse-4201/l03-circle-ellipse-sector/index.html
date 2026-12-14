@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Midpoint circle and ellipse</title><style>
+*{box-sizing:border-box}body{margin:0;background:#fffaf0;color:#4a1620;font:17px/1.3 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:10px 16px;display:flex;gap:16px}
+canvas{background:#fff;border:1px solid #e3d3c4;border-radius:6px;display:block}#s{width:352px}.b{background:#fff;border:1px solid #e8dac9;border-radius:10px;padding:9px 12px;margin-bottom:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:3px 4px;text-align:center;font-size:16px}th{border-bottom:2px solid #641e28}tr.on td{background:#f3dfae;font-weight:700}tr.off td{color:#c8b6b4}
+button{font:600 16px system-ui;padding:7px 12px;border:2px solid #641e28;border-radius:8px;background:#fff;color:#641e28;cursor:pointer}button.k{background:#641e28;color:#fff}.r{display:flex;gap:8px;margin-top:5px;align-items:center}input{flex:1;accent-color:#641e28;height:26px;min-width:60px}b{font-variant-numeric:tabular-nums}
+</style></head><body><div><canvas id="c" width="602" height="602" style="width:552px;height:552px"></canvas><div class="r"><button data-m="0">Bresenham</button><button data-m="1">Midpoint</button><button data-m="2">Ellipse</button><button data-m="3">Sector</button></div><div class="r"><span id="la">r</span><input type="range" id="a" min="3" max="14" value="8"><b id="av"></b><span id="lb">b</span><input type="range" id="b" min="3" max="14" value="4"><b id="bv"></b><span id="r3" style="display:flex;gap:8px;align-items:center;flex:1">θ₂<input type="range" id="t2" min="0" max="360" step="15" value="120"><b id="t2v"></b></span></div>
+<div class="r"><button id="st" class="k">Step</button><button id="bk">Back</button><button id="run">Run</button><button id="all">All</button><span id="m"></span></div></div>
+<div id="s"><div class="b" id="i"></div><div class="b" id="tb"><table><thead><tr><th id="h">(x, y)</th><th id="v">d</th><th>choice</th></tr></thead><tbody id="t"></tbody></table></div></div><script>
+/*LOGIC*/
+function bres(r) { let x = 0, y = r, d = 3 - 2 * r; const o = []; while (x <= y) { const T = d < 0; o.push({x, y, d, c: T ? 'T' : 'S', R: 1}); if (T) d += 4 * x + 6; else { d += 4 * (x - y) + 10; y--; } x++; } o[o.length - 1].c += ', end'; return o; }
+function mid(r) { let x = 0, y = r, p = 1 - r; const o = []; while (x <= y) { const T = p < 0; o.push({x, y, d: p, c: T ? 'T' : 'S', R: 1}); if (T) p += 2 * x + 3; else { p += 2 * (x - y) + 5; y--; } x++; } o[o.length - 1].c += ', end'; return o; }
+function ellipse(a, b) { const A = a * a, B = b * b, o = []; let x = 0, y = b, fx = 0, fy = 2 * A * b, p = B - A * b + A / 4;
+  while (fx < fy) { const T = p < 0; o.push({x, y, d: p, c: T ? 'T' : 'S', R: 1}); x++; fx += 2 * B; if (T) p += fx + B; else { y--; fy -= 2 * A; p += fx + B - fy; } }
+  p = B * (x + .5) ** 2 + A * (y - 1) ** 2 - A * B;
+  while (y > 0) { const V = p < 0; o.push({x, y, d: p, c: V ? 'V' : 'U', R: 2}); y--; fy -= 2 * A; if (V) { x++; fx += 2 * B; p += fx - fy + A; } else p += A - fy; }
+  o.push({x, y, d: p, c: 'end', R: 2}); return o; }
+const mirror = (x, y, circ) => [[x, y], [-x, y], [x, -y], [-x, -y], ...(circ ? [[y, x], [-y, x], [y, -x], [-y, -x]] : [])];
+function seg(x0, y0, x1, y1) { const o = [], n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)); for (let i = 0; i <= n; i++) o.push([Math.floor(x0 + (x1 - x0) * i / (n || 1) + .5), Math.floor(y0 + (y1 - y0) * i / (n || 1) + .5)]); return o; }
+const ang = (x, y) => (Math.atan2(y, x) * 180 / Math.PI + 360) % 360, inArc = (t, a, b) => a <= b ? t >= a && t <= b : t >= a || t <= b;
+function sector(r, a, b) { const set = new Map(); for (const q of mid(r)) for (const p of mirror(q.x, q.y, true)) set.set(p.map(v => v || 0).join(), p); const arc = [...set.values()].filter(p => inArc(ang(...p), a, b));
+  const end = t => [Math.floor(r * Math.cos(t * Math.PI / 180) + .5), Math.floor(r * Math.sin(t * Math.PI / 180) + .5)]; return {arc, e1: end(a), e2: end(b), tested: set.size}; }
+/*END*/
+const $ = i => document.getElementById(i), S = 20, M = 301, g = $('c').getContext('2d'); let m = 1, k = 99, tm = 0; const mn = v => String(v).replace('-', '−');
+const data = () => m === 0 ? bres(+$('a').value) : m === 1 ? mid(+$('a').value) : ellipse(+$('a').value, +$('b').value);
+function draw() {
+  const ell = m === 2, sec = m === 3, a = +$('a').value, b = ell ? +$('b').value : a; g.clearRect(0, 0, 602, 602); const sq = (x, y, c) => { g.fillStyle = c; g.fillRect(M + x * S - S / 2, M - y * S - S / 2, S, S); };
+  const lines = () => { g.strokeStyle = '#efe6dc'; g.lineWidth = 1; g.beginPath(); for (let i = 0; i <= 30; i++) { const z = M + (i - 15) * S + S / 2; g.moveTo(z, 0); g.lineTo(z, 602); g.moveTo(0, z); g.lineTo(602, z); } g.stroke(); g.strokeStyle = '#b79f95'; g.beginPath(); g.moveTo(M, 0); g.lineTo(M, 602); g.moveTo(0, M); g.lineTo(602, M); g.stroke(); };
+  for (const [i, on] of [['lb', ell || sec], ['b', ell || sec], ['bv', ell || sec], ['r3', sec]]) $(i).style.display = on ? (i === 'r3' ? 'flex' : '') : 'none'; $('tb').style.display = sec ? 'none' : ''; $('la').textContent = ell ? 'a' : 'r'; $('lb').textContent = ell ? 'b' : 'θ₁'; $('av').textContent = a;
+  const want = sec ? ['0', '360', '15'] : ['3', '14', '1']; if ($('b').max !== want[1]) { [$('b').min, $('b').max, $('b').step] = want; $('b').value = sec ? 30 : 4; } $('bv').textContent = $('b').value + (sec ? '°' : '');
+  for (const e of document.querySelectorAll('[data-m]')) e.className = +e.dataset.m === m ? 'k' : '';
+  if (sec) { const t1 = +$('b').value, t2 = +$('t2').value, q = sector(a, t1, t2); $('t2v').textContent = t2 + '°'; for (const p of q.arc) sq(...p, '#641e28'); for (const e of [q.e1, q.e2]) for (const p of seg(0, 0, ...e)) sq(...p, '#c7851f'); lines();
+    g.strokeStyle = '#2d6fb0'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(M, M); g.arc(M, M, a * S, -t1 * Math.PI / 180, -t2 * Math.PI / 180, true); g.closePath(); g.stroke();
+    $('i').innerHTML = `<b>Sector</b> r = ${a}, from ${t1}° to ${t2}°<br>arc: of ${q.tested} circle pixels, ${q.arc.length} lie between the angles<br><br>two lines from the centre:<br>(r cos θ₁, r sin θ₁) → (${q.e1.map(mn).join(', ')})<br>(r cos θ₂, r sin θ₂) → (${q.e2.map(mn).join(', ')})`; $('m').textContent = 'Arc in red, the two lines in gold'; return; }
+  const s = data(); k = Math.max(0, Math.min(k, s.length - 1));
+  for (const q of s.slice(0, k + 1)) for (const p of mirror(q.x, q.y, !ell).slice(1)) sq(...p, '#e9d6d3'); s.slice(0, k + 1).forEach((q, i) => sq(q.x, q.y, i === k ? '#c7851f' : q.R === 1 ? '#641e28' : '#a8646c')); lines();
+  g.setLineDash([6, 5]); g.beginPath(); if (ell) { const f = Math.hypot(a, b), X = a * a / f, Y = b * b / f; g.moveTo(M, M); g.lineTo(M + X * S * 1.35, M - Y * S * 1.35); } else { g.moveTo(M, M); g.lineTo(590, 12); } g.stroke(); g.setLineDash([]);
+  g.strokeStyle = '#2d6fb0'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(M, M, a * S, b * S, 0, 0, 7); g.stroke(); const q = s[k], T = k < s.length - 1;
+  if (T) { if (m === 0) for (const [x, y, l, on] of [[q.x + 1, q.y, 'T', q.c === 'T'], [q.x + 1, q.y - 1, 'S', q.c === 'S']]) { g.strokeStyle = on ? '#1d7a46' : '#8a7f7a'; g.lineWidth = 3; g.strokeRect(M + x * S - S / 2 + 1, M - y * S - S / 2 + 1, S - 2, S - 2); }
+    else { const [mx, my] = q.R === 1 ? [q.x + 1, q.y - .5] : [q.x + .5, q.y - 1]; g.beginPath(); g.arc(M + mx * S, M - my * S, 5, 0, 7); g.fillStyle = '#d3202a'; g.fill(); } }
+  $('v').textContent = m === 0 ? 'd' : ell ? 'p, q' : 'p';
+  $('i').innerHTML = ell ? `<b>Midpoint ellipse</b> a = ${a}, b = ${b}<br>part 1: p₁ = b² − a²b + a²/4 = <b>${mn(s[0].d)}</b><br>part 2 (paler): q, steps in y` : m === 0 ? `<b>Bresenham</b> r = ${a}<br>d₁ = 3 − 2r = <b>${mn(3 - 2 * a)}</b><br>d &lt; 0: T, d + 4x + 6<br>d ≥ 0: S, d + 4(x − y) + 10` : `<b>Midpoint circle</b> r = ${a}<br>p₁ = 1 − r = <b>${mn(1 - a)}</b><br>p &lt; 0: T, p + 2x + 3<br>p ≥ 0: S, p + 2(x − y) + 5`;
+  const from = Math.max(0, Math.min(k - 8, s.length - 15)); $('t').innerHTML = s.map((q, i) => `<tr class="${i === k ? 'on' : i > k ? 'off' : ''}"><td>(${q.x}, ${q.y})</td><td>${mn(q.d)}</td><td>${q.c}</td></tr>`).slice(from, from + 15).join('');
+  $('m').textContent = T ? (m === 0 ? (q.d < 0 ? 'T is nearer' : 'S is nearer') : q.d < 0 ? `midpoint inside: take ${q.c}` : `midpoint outside: take ${q.c}`) : `${s.length} pixels computed, ${new Set(s.flatMap(q => mirror(q.x, q.y, !ell)).map(p => p.map(v => v || 0).join())).size} drawn`;
+}
+const stop = () => clearInterval(tm); $('a').oninput = $('b').oninput = $('t2').oninput = () => { stop(); k = 99; draw(); };
+for (const e of document.querySelectorAll('[data-m]')) e.onclick = () => { stop(); m = +e.dataset.m; k = 99; $('a').value = m === 2 ? 6 : m === 3 ? 12 : 8; draw(); };
+$('st').onclick = () => { if (m === 3) return; stop(); k = k >= data().length - 1 ? 0 : k + 1; draw(); }; $('bk').onclick = () => { if (m === 3) return; stop(); k--; draw(); }; $('all').onclick = () => { stop(); k = 99; draw(); };
+$('run').onclick = () => { if (m === 3) return; stop(); k = 0; draw(); tm = setInterval(() => { if (m === 3 || k >= data().length - 1) return stop(); k++; draw(); }, 600); }; draw();
+</script></body></html>

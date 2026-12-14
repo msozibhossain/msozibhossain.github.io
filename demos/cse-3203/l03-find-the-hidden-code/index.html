@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Find the hidden code</title><style>*{box-sizing:border-box}body{margin:0;background:#f6f7f9;color:#14233f;font:18px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:14px 18px}
+h1{font-size:23px;margin:0 0 10px}.row{display:flex;gap:10px;align-items:center;margin:0 0 10px;flex-wrap:wrap}.sp{flex:1}
+button{font:600 17px system-ui;padding:8px 15px;border:2px solid #14233f;border-radius:9px;background:#fff;color:#14233f;cursor:pointer}button.on{background:#14233f;color:#fff}
+input[type=range]{accent-color:#14233f;height:28px;width:190px}label{font-weight:600}input[type=checkbox]{width:20px;height:20px;vertical-align:-4px}
+.card{background:#fff;border:1px solid #ccd3de;border-radius:10px;padding:10px 14px}b,.n{font-variant-numeric:tabular-nums}canvas,svg{display:block;background:#fff;border:1px solid #ccd3de;border-radius:10px}.bad{color:#b3261e}.ok{color:#1c7044}
+
+input[type=range]{width:150px}h2{font-size:17px;margin:8px 0 5px}#i{font-size:19px;margin-top:10px;min-height:60px}</style></head><body>
+<div class="row"><button data-c="b7">Barker 7</button><button data-c="b13">Barker 13</button><button data-c="one">Seven ones</button><button data-c="alt">+ − + − + − +</button><span class="sp"></span><button id="r">New noise</button></div>
+<div class="row"><label>Hidden at <b id="hv"></b></label><input type="range" id="h" min="1" max="28" value="17"><span class="sp"></span><label>Noise <b id="nv"></b></label><input type="range" id="n" min="0" max="2.5" step="0.1" value="0.8"><span class="sp"></span><label>Look at position <b id="pv"></b></label><input type="range" id="p" min="1" max="28" value="6"></div>
+<h2>Received signal, and the code at the position you look at</h2><canvas id="a" width="924" height="232"></canvas><h2>Correlation with the code at every position, divided by its length</h2><canvas id="b" width="924" height="186"></canvas><div class="card" id="i"></div>
+<script>/*LOGIC*/
+const CODE = {b7: [1, 1, 1, -1, -1, 1, -1], b13: [1, 1, 1, 1, 1, -1, -1, 1, 1, -1, 1, -1, 1], one: [1, 1, 1, 1, 1, 1, 1], alt: [1, -1, 1, -1, 1, -1, 1]}, LEN = 40;
+function random(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r());
+const noise = seed => { const r = random(seed); return Array.from({length: LEN}, () => gauss(r)); };
+const receive = (code, at, level, N) => N.map((v, i) => level * v + (i >= at && i < at + code.length ? code[i - at] : 0));
+const correlate = (code, r) => Array.from({length: r.length - code.length + 1}, (_, p) => code.reduce((s, c, i) => s + c * r[p + i], 0) / code.length);
+const best = R => R.reduce((b, v, i) => v > R[b] ? i : b, 0);
+/*END*/
+const $ = i => document.getElementById(i), M = v => v.toFixed(2).replace('-', '−'); let c = 'b13', seed = 7;
+function draw() { const code = CODE[c], n = code.length, top = LEN - n + 1; for (const k of ['h', 'p']) $(k).max = top; const at = +$('h').value - 1, p = +$('p').value - 1, lv = +$('n').value, r = receive(code, at, lv, noise(seed)), R = correlate(code, r), k = best(R);
+  $('hv').textContent = at + 1; $('pv').textContent = p + 1; $('nv').textContent = lv.toFixed(1); document.querySelectorAll('[data-c]').forEach(b => b.className = b.dataset.c === c ? 'on' : '');
+  const a = $('a').getContext('2d'), w = 22, X = i => 30 + i * w, mx = Math.max(1.5, ...r.map(Math.abs)), Y = v => 82 - v / mx * 72; a.clearRect(0, 0, 924, 232); a.fillStyle = 'rgba(185,138,44,.16)'; a.fillRect(X(p), 4, n * w, 222);
+  a.strokeStyle = '#8b97a8'; a.beginPath(); a.moveTo(30, 82); a.lineTo(910, 82); a.stroke(); a.strokeStyle = '#14233f'; a.lineWidth = 3; a.beginPath(); r.forEach((v, i) => { a.lineTo(X(i), Y(v)); a.lineTo(X(i + 1), Y(v)); }); a.stroke(); a.lineWidth = 1;
+  a.strokeStyle = '#b5651d'; a.lineWidth = 3; a.beginPath(); code.forEach((v, i) => { a.lineTo(X(p + i), 192 - 20 * v); a.lineTo(X(p + i + 1), 192 - 20 * v); }); a.stroke(); a.lineWidth = 1; a.fillStyle = '#b5651d'; a.font = '600 16px system-ui'; a.fillText('code', p > 4 ? X(p) - 46 : X(p + n) + 10, 198);
+  const b = $('b').getContext('2d'), rm = Math.max(1.1, ...R.map(Math.abs)), Z = v => 88 - v / rm * 62; b.clearRect(0, 0, 924, 186); b.strokeStyle = '#8b97a8'; b.beginPath(); b.moveTo(30, 88); b.lineTo(910, 88); b.stroke();
+  R.forEach((v, i) => { b.fillStyle = i === k ? (k === at ? '#1c7044' : '#b3261e') : i === p ? '#b98a2c' : '#5a6b86'; b.fillRect(X(i) + 3, Math.min(88, Z(v)), w - 6, Math.abs(Z(v) - 88) || 1); if (i % 5 === 4 || i === 0) { b.fillStyle = '#5a6b86'; b.font = '15px system-ui'; b.fillText(i + 1, X(i) + 4, 178); } });
+  $('i').innerHTML = `At position ${p + 1} the correlation is <b>${M(R[p])}</b>${p === at ? ' (the code is hidden here)' : ''}. The largest value, <b>${M(R[k])}</b>, is at position <b>${k + 1}</b>.<br>` + (k === at ? '<b class="ok">Found: the receiver is synchronised.</b>' : `<b class="bad">Wrong: the code is at ${at + 1}. Too much noise, or a bad code.</b>`); }
+document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { c = b.dataset.c; draw(); }); $('r').onclick = () => { seed++; draw(); }; for (const i of ['h', 'n', 'p']) $(i).oninput = draw; draw();
+</script></body></html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Two ways to make a landscape</title><style>*{box-sizing:border-box}html,body{margin:0;height:720px;width:960px;overflow:hidden;background:#F8F7EE;color:#40482C;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+body{padding:14px 16px;display:flex;flex-direction:column;gap:9px}canvas{display:block;background:#fff;border:1px solid #E5E7D9;border-radius:8px;touch-action:none}
+.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:0}button{font:600 15px/1 inherit;font-family:inherit;padding:10px 12px;border:1.5px solid #40482C;border-radius:8px;background:#fff;color:#40482C;cursor:pointer}
+button.on{background:#40482C;color:#fff}button:focus-visible,input:focus-visible{outline:3px solid #B08E4A;outline-offset:2px}label{display:flex;align-items:center;gap:8px;font-size:16px}
+label output{min-width:40px;font-weight:700;font-variant-numeric:tabular-nums}input[type=range]{width:140px;height:26px;accent-color:#B08E4A;cursor:pointer}input[type=checkbox]{width:20px;height:20px;accent-color:#B08E4A}
+.box{background:#fff;border:1px solid #E5E7D9;border-radius:8px;padding:9px 14px}.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px;white-space:pre}.k{font-weight:700}
+</style></head><body>
+<div class="row"><button id="m0">Midpoint displacement</button><button id="m1">Pile of disks</button><span class="grow"></span><button id="nw">New random numbers</button></div>
+<canvas id="c" width="928" height="478"></canvas>
+<div class="row" id="r0"><label>Levels <input type="range" id="lv" min="0" max="6" step="1" value="4" style="width:150px"><output id="lv_o"></output></label><label>Largest rise, as a part of the edge <input type="range" id="ro" min="0" max="0.5" step="0.01" value="0.18" style="width:170px"><output id="ro_o"></output></label></div>
+<div class="row" id="r1" style="display:none"><label>Disks <input type="range" id="nd" min="0" max="400" step="5" value="150" style="width:220px"><output id="nd_o"></output></label><label>Radius in cells <input type="range" id="ra" min="2" max="14" step="1" value="7" style="width:150px"><output id="ra_o"></output></label></div>
+<div class="box grow" id="info" style="font-size:17px"></div>
+<script id="logic">
+// a repeatable random number in 0..1 for a named place: the two triangles that share an edge get the same midpoint
+function rnd(seed,key){let h=2166136261^seed;for(let i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>13;h=Math.imul(h,1274126177);h^=h>>>16;return (h>>>0)/4294967296}
+// points [x, z, elevation] (the book calls the elevation y); one triangle becomes four
+function mid(p,q,rough,seed){const len=Math.hypot(p[0]-q[0],p[1]-q[1]),x=(p[0]+q[0])/2,z=(p[1]+q[1])/2;return [x,z,(p[2]+q[2])/2+rnd(seed,x.toFixed(5)+','+z.toFixed(5))*rough*len]}
+function split(T,rough,seed){const o=[];for(const [a,b,c] of T){const d=mid(a,b,rough,seed),e=mid(b,c,rough,seed),f=mid(c,a,rough,seed);o.push([a,d,f],[d,b,e],[f,e,c],[d,e,f])}return o}
+const START=[[[-2,-2,0],[2,-2,0],[2,2,0]],[[-2,-2,0],[2,2,0],[-2,2,0]]];
+function disks(n,R,seed,G){const H=Array.from({length:G},()=>Array(G).fill(0));let x=G/2,y=G/2;for(let k=0;k<n;k++){const A=2*Math.PI*rnd(seed,'a'+k),s=3*rnd(seed,'s'+k);x=Math.max(R*.6,Math.min(G-1-R*.6,x+s*Math.cos(A)));y=Math.max(R*.6,Math.min(G-1-R*.6,y+s*Math.sin(A)));for(let i=0;i<G;i++)for(let j=0;j<G;j++)if((i-x)**2+(j-y)**2<=R*R)H[i][j]++}return H}
+</script>
+<script>
+const $=i=>document.getElementById(i);const INK='#40482C',ACC='#B08E4A',RULE='#E5E7D9';
+function bind(ids,f){ids.forEach(i=>{const e=$(i),o=$(i+'_o');const g=()=>{if(o)o.textContent=e.value;f()};e.addEventListener('input',g);if(o)o.textContent=e.value})}
+const cv=$('c'),g=cv.getContext('2d'),CW=cv.width,CH=cv.height;let yaw=-40,pit=24,drag=null;
+const rad=a=>a*Math.PI/180;let K=60,OY=0;
+function pr(p){const c=Math.cos(rad(yaw)),s=Math.sin(rad(yaw)),X=p[0]*c-p[1]*s,Y=p[0]*s+p[1]*c,e=rad(pit);return [CW/2+X*K,CH/2+OY-(Y*Math.sin(e)+p[2]*Math.cos(e))*K,Y*Math.cos(e)-p[2]*Math.sin(e)]}
+function quads(Q,col){Q.map(q=>{const p=q.p.map(pr);return [p.reduce((s,x)=>s+x[2],0)/p.length,p,q]}).sort((a,b)=>b[0]-a[0]).forEach(([,p,q])=>{const A=q.p[0],B=q.p[1],C=q.p[2],u=B.map((x,i)=>x-A[i]),v=C.map((x,i)=>x-A[i]);let n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];const l=Math.hypot(...n)||1,t=.4+.6*Math.abs(n[0]/l*.35-n[1]/l*.45+n[2]/l*.82);
+ g.beginPath();p.forEach((x,i)=>i?g.lineTo(x[0],x[1]):g.moveTo(x[0],x[1]));g.closePath();g.fillStyle=`rgb(${(q.c||col).map(c=>Math.round(Math.min(255,c*t+18))).join()})`;g.fill();g.strokeStyle='rgba(40,44,30,.4)';g.lineWidth=.8;g.stroke()})}
+function ln(a,b,c,w,d){a=pr(a);b=pr(b);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.stroke();g.setLineDash([])}
+function tx(s,p,c,o){const q=pr(p);g.fillStyle=c||INK;g.font='700 17px system-ui';g.fillText(s,q[0]+(o?o[0]:6),q[1]+(o?o[1]:-6))}
+cv.onpointerdown=e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};cv.onpointermove=e=>{if(!drag)return;yaw-=(e.clientX-drag[0])*.4;pit=Math.max(-10,Math.min(85,pit+(e.clientY-drag[1])*.3));drag=[e.clientX,e.clientY];draw()};cv.onpointerup=cv.onpointercancel=()=>drag=null;
+K=100;OY=70;pit=30;let mode=0,seed=7;const G=33;
+const tone=h=>h<.12?[120,158,120]:h<.45?[150,168,105]:h<.8?[178,158,116]:[232,232,226];
+function draw(){g.clearRect(0,0,CW,CH);$('m0').className=mode?'':'on';$('m1').className=mode?'on':'';$('r0').style.display=mode?'none':'flex';$('r1').style.display=mode?'flex':'none';let F=[];
+ if(!mode){let T=START;const L=+$('lv').value,ro=+$('ro').value;for(let i=0;i<L;i++)T=split(T,ro,seed);const m=Math.max(1e-6,...T.flat().map(p=>p[2]));F=T.map(p=>({p,c:tone(p.reduce((s,q)=>s+q[2],0)/3/m)}));
+  $('info').innerHTML=`<b>${T.length.toLocaleString('en')}</b> triangles = 2 · 4<sup>${L}</sup>. Shortest projected edge: 4 / 2<sup>${L}</sup> = ${4/2**L}. Highest point: ${m<1e-5?'0':m.toFixed(2)}. Each midpoint rises by a random part of at most ${ro} × its edge. The four corners never move.`}
+ else{const n=+$('nd').value,R=+$('ra').value,H=disks(n,R,seed,G),m=Math.max(1,...H.flat()),s=4/(G-1),k=1.7/Math.max(12,m),P=(i,j)=>[-2+i*s,-2+j*s,H[i][j]*k];for(let i=0;i<G-1;i++)for(let j=0;j<G-1;j++){const c=tone((H[i][j]+H[i+1][j+1])/2/m);F.push({p:[P(i,j),P(i+1,j),P(i+1,j+1)],c},{p:[P(i,j),P(i+1,j+1),P(i,j+1)],c})}
+  $('info').innerHTML=`${G} × ${G} counters, ${F.length.toLocaleString('en')} triangles. One disk after another takes a small random step and adds 1 to every counter that it covers. The highest counter is <b>${Math.max(...H.flat())}</b>. The drawing is scaled to fit.`}
+ quads(F,[170,160,110]);g.font='16px system-ui';g.fillStyle=INK;g.fillText('Drag to turn.',16,26)}
+$('m0').onclick=()=>{mode=0;draw()};$('m1').onclick=()=>{mode=1;draw()};$('nw').onclick=()=>{seed++;draw()};bind(['lv','ro','nd','ra'],draw);draw();
+</script></body></html>

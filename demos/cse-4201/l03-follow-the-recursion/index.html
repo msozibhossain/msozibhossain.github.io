@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Boundary fill and flood fill</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6ef;color:#203b2d;font:18px/1.35 -apple-system,system-ui,"Segoe UI",sans-serif;width:960px;height:720px;overflow:hidden;padding:12px 16px;display:flex;gap:16px}
+canvas{background:#fff;border:1px solid #c9d3c6;border-radius:6px;display:block;cursor:crosshair}#s{width:324px}.b{background:#fff;border:1px solid #d2dbcf;border-radius:10px;padding:11px 14px;margin-bottom:11px}h3{margin:0 0 7px;font-size:18px}
+button{font:600 16px system-ui;padding:8px 12px;border:2px solid #203b2d;border-radius:8px;background:#fff;color:#203b2d;cursor:pointer}button.k{background:#203b2d;color:#fff}.r{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}b{font-variant-numeric:tabular-nums}.bad{color:#b3341f;font-weight:700}code{font:15px/1.4 ui-monospace,Menlo,monospace;white-space:pre;display:block}
+</style></head><body><div><canvas id="c" width="588" height="588"></canvas><div class="r"><button id="st" class="k">Step</button><button id="run">Run</button><button id="all">All</button><button id="re">Restart</button><button data-g="0">Outline</button><button data-g="1">Two colours</button></div></div>
+<div id="s"><div class="b"><h3>Algorithm</h3><div class="r" style="margin:0"><button data-a="0">Boundary fill</button><button data-a="1">Flood fill</button></div><h3 style="margin-top:10px">Neighbours</h3><div class="r" style="margin:0"><button data-n="4">4</button><button data-n="8">8</button></div></div><div class="b"><code id="k"></code></div><div class="b" id="i"></div></div><script>
+/*LOGIC*/
+// 0 white, 1 outline (black), 2 yellow, 3 the new colour
+const PIC = [['..............', '......#.......', '.....#.#......', '....#...#.....', '...#.....#....', '..#.......#...', '.#.........#..', '..#.......#...', '...#.....#....', '....#...#.....', '.....#.#......', '......#.......', '..............', '..............'],
+  ['..............', '.###########..', '.#....yyyyy#..', '.#....yyyyy#..', '.#...yyyyyy#..', '.#...yyyyyy#..', '.#..yyyyyyy#..', '.#..yyyyyyy#..', '.#.yyyyyyyy#..', '.#.yyyyyyyy#..', '.###########..', '..............', '..............', '..............']];
+const grid = p => PIC[p].map(r => [...r].map(c => '.#y'.indexOf(c)));
+const NB = {4: [[1, 0], [-1, 0], [0, 1], [0, -1]], 8: [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]};
+// runs the recursive procedure and records every pixel it colours: {x, y, depth}; calls counts all calls, also the ones that return at once
+function fill(G, sx, sy, flood, n) { const H = G.length, W = G[0].length, old = G[sy][sx], out = []; let calls = 0, deep = 0, edge = false;
+  (function go(x, y, d) { calls++; if (x < 0 || y < 0 || x >= W || y >= H) return; const c = G[y][x]; if (flood ? c !== old : c === 1 || c === 3) return; G[y][x] = 3; deep = Math.max(deep, d); if (!x || !y || x === W - 1 || y === H - 1) edge = true; out.push({x, y, d, calls}); for (const [a, b] of NB[n]) go(x + a, y + b, d + 1); })(sx, sy, 1);
+  return {out, calls, deep, edge}; }
+/*END*/
+const $ = i => document.getElementById(i), g = $('c').getContext('2d'), C = 42; let p = 0, fl = 0, n = 4, seed = [6, 6], k = 45, tm = 0; const COL = ['#ffffff', '#203b2d', '#f0d98c', '#a67c52'];
+const run = () => fill(grid(p), ...seed, fl, n);
+function draw() { const r = run(), G = grid(p); k = Math.max(0, Math.min(k, r.out.length)); for (const q of r.out.slice(0, k)) G[q.y][q.x] = 3;
+  G.forEach((row, y) => row.forEach((v, x) => { g.fillStyle = COL[v]; g.fillRect(x * C, y * C, C, C); g.strokeStyle = '#dfe5dc'; g.lineWidth = 1; g.strokeRect(x * C + .5, y * C + .5, C, C); }));
+  r.out.slice(Math.max(0, k - 1), k).forEach(q => { g.strokeStyle = '#c0392b'; g.lineWidth = 4; g.strokeRect(q.x * C + 2, q.y * C + 2, C - 4, C - 4); }); g.beginPath(); g.arc(seed[0] * C + C / 2, seed[1] * C + C / 2, 7, 0, 7); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#203b2d'; g.lineWidth = 2; g.stroke();
+  const done = k === r.out.length, seen = r.out.slice(0, k), esc = seen.some(q => !q.x || !q.y || q.x === 13 || q.y === 13);
+  $('k').textContent = fl ? 'flood(x, y):\n  if colour == old colour\n    set new colour\n    flood(each neighbour)' : 'fill(x, y):\n  if colour != border\n  and colour != new colour\n    set new colour\n    fill(each neighbour)';
+  $('i').innerHTML = `pixels coloured: <b>${k}</b><br>calls ${done ? 'in all' : 'so far'}: <b>${done ? r.calls : k ? seen[k - 1].calls : 0}</b><br>depth of recursion now: <b>${k ? seen[k - 1].d : 0}</b><br>deepest: <b>${seen.reduce((m, q) => Math.max(m, q.d), 0)}</b>${esc ? '<br><span class="bad">The fill has leaked out!</span>' : done ? '<br>The region is done.' : ''}`;
+  for (const [a, v] of [['a', fl], ['n', n], ['g', p]]) for (const b of document.querySelectorAll(`[data-${a}]`)) b.className = +b.dataset[a] === v ? 'k' : ''; }
+const stop = () => clearInterval(tm); document.onclick = e => { const d = e.target.dataset || {}; if (d.a) fl = +d.a; else if (d.n) n = +d.n; else if (d.g) { p = +d.g; seed = p ? [3, 3] : [6, 6]; } else return; stop(); k = 0; tm = setInterval(tick, 45); draw(); };
+function tick() { if (k >= run().out.length) return stop(); k++; draw(); } $('st').onclick = () => { stop(); k++; draw(); }; $('re').onclick = () => { stop(); k = 0; draw(); }; $('all').onclick = () => { stop(); k = 999; draw(); }; $('run').onclick = () => { stop(); if (k >= run().out.length) k = 0; tm = setInterval(tick, 45); };
+$('c').onclick = e => { const b = $('c').getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / C), y = Math.floor((e.clientY - b.top) / C); if (x < 0 || y < 0 || x > 13 || y > 13 || grid(p)[y][x] === 1) return; stop(); seed = [x, y]; k = 0; draw(); tm = setInterval(tick, 45); }; draw();
+</script></body></html>

@@ -1,0 +1,40 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Spread one bit over 11 chips, then get it back</title><style>
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{font:18px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#fbfbf9;color:#1f2a37;padding:18px 24px;overflow:hidden}
+h1{font-size:25px;margin:0 0 10px}b{font-weight:650}
+button,select,input{font:inherit;font-size:17px;padding:7px 13px;border:1.5px solid #8794a3;border-radius:8px;background:#fff;color:inherit}
+input[type=range]{padding:0;width:190px;accent-color:#24425f;vertical-align:middle;border:0}
+button{cursor:pointer}button:hover{background:#eef2f6}button.on,button.go{background:#24425f;color:#fff;border-color:#24425f}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d08a3c;outline-offset:1px}
+.row{display:flex;gap:10px 18px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.say{background:#e9f0f6;border-left:5px solid #24425f;padding:9px 14px;border-radius:0 8px 8px 0;min-height:48px;margin:10px 0 0}
+.say.bad{background:#fbe3df;border-color:#b3432f}.mut{color:#5d6b79}svg{display:block;background:#fff;border:1.5px solid #d5dbe1;border-radius:10px}svg text{font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;fill:#1f2a37}
+label{white-space:nowrap}</style></head><body>
+<h1>Spread one bit over 11 chips, then get it back</h1>
+<div class="row"><label>Data bit <select id="b"><option selected>1</option><option>0</option></select></label><label>Noise <input type="range" id="nz" min="0" max="3" step="0.25" value="1"> <b id="nv"></b></label>
+<label>Receiver's code <select id="rc"><option value="ok" selected>the right one</option><option value="late">1 chip late</option><option value="bad">another code</option></select></label></div>
+<div class="row"><button id="again">New noise</button><button id="clear">Undo the clicks</button><span class="mut">Click a received chip to turn it over.</span></div>
+<svg id="sv" width="912" height="462" viewBox="0 0 912 462"></svg>
+<p class="say" id="say"></p>
+<script>
+const B=[1,-1,1,1,-1,1,1,1,-1,-1,-1],BAD=[1,1,-1,1,1,1,1,-1,-1,1,-1];                 // Barker 10110111000; any other code
+function noise(seed){let r=seed*7919+77;const u=()=>(r=(r*16807)%2147483647)/2147483647;return B.map(()=>Math.sqrt(-2*Math.log(u()))*Math.cos(2*Math.PI*u()))}
+const own=k=>k==='ok'?B:k==='bad'?BAD:B.map((_,i)=>B[(i+10)%11]);
+function run(bit,amp,seed,flips,kind){const d=bit?1:-1,n=noise(seed),tx=B.map(c=>c*d),rx=tx.map((v,i)=>(v+amp*n[i])*(flips[i]?-1:1)),c=own(kind),pr=rx.map((v,i)=>v*c[i]),sum=pr.reduce((a,b)=>a+b,0);return{tx,rx,c,pr,sum,out:sum>0?1:0}}
+if(typeof document!=='undefined'){
+const $=i=>document.getElementById(i);let seed=10,fl=Array(11).fill(false);
+function draw(){const bit=+$('b').value,a=+$('nz').value,R=run(bit,a,seed,fl,$('rc').value);$('nv').textContent=a.toFixed(2);const x0=176,w=64;let s='';
+  const line=(y,v,name,sub,col,max,key)=>{const Y=z=>y-Math.max(-1.25,Math.min(1.25,z/max))*30;let p='',t=`<text x="14" y="${y-3}" font-size="16" font-weight="650">${name}</text><text x="14" y="${y+17}" font-size="14" fill="#5d6b79">${sub}</text><line x1="${x0}" x2="${x0+11*w}" y1="${y}" y2="${y}" stroke="#cfd6dd"/>`;
+    v.forEach((z,i)=>{p+=`${x0+i*w},${Y(z)} ${x0+(i+1)*w},${Y(z)} `;if(key)t+=`<rect data-i="${i}" x="${x0+i*w}" y="${y-38}" width="${w}" height="76" fill="${fl[i]?'#fbe3df':'transparent'}" style="cursor:pointer"/>`});return t+`<polyline points="${p}" fill="none" stroke="${col}" stroke-width="3" pointer-events="none"/>`};
+  for(let i=0;i<=11;i++)s+=`<line x1="${x0+i*w}" x2="${x0+i*w}" y1="14" y2="416" stroke="#eef1f4"/>`;
+  s+=line(50,B.map(()=>bit?1:-1),'Data bit '+bit,'one bit time','#1f2a37',1);s+=line(130,B,'Barker code','10110111000','#2f6fa8',1);s+=line(210,R.tx,'Sent','data × code','#2f6fa8',1);s+=line(290,R.rx,'Received','sent + noise','#c07a1f',Math.max(1,...R.rx.map(Math.abs))/1.1,1);s+=line(370,R.pr,'Despread','received × code','#3d8a57',Math.max(1,...R.pr.map(Math.abs))/1.1);
+  R.pr.forEach((z,i)=>s+=`<text x="${x0+i*w+w/2}" y="430" font-size="15" text-anchor="middle" fill="${(z>0)===!!bit?'#1f2a37':'#b3432f'}">${z.toFixed(1).replace('-','−')}</text>`);
+  s+=`<text x="14" y="430" font-size="15">each chip</text><text x="14" y="454" font-size="17" font-weight="700">Sum of the 11 chips = ${R.sum.toFixed(1).replace('-','−')}</text>`;$('sv').innerHTML=s;
+  const wrong=R.pr.filter(z=>(z>0)!==!!bit).length,good=R.out===bit;
+  let m=`The sum is ${R.sum>0?'positive':'negative'}: the receiver decides ${R.out}. `;
+  if($('rc').value==='ok')m+=wrong?`${wrong} chip${wrong>1?'s are':' is'} wrong, ${good?'and the bit is still right.':'too many: the bit is lost.'}`:'Every chip adds up in the same direction.';
+  else m+='With the wrong code, or the right code at the wrong moment, the chips cancel: the sum stays small, and the receiver only guesses.';
+  $('say').textContent=m;$('say').className='say'+($('rc').value==='ok'&&good?'':' bad')}
+['b','nz','rc'].forEach(i=>$(i).oninput=draw);$('again').onclick=()=>{seed++;draw()};$('clear').onclick=()=>{fl.fill(false);draw()};
+$('sv').onclick=e=>{const i=e.target.dataset&&e.target.dataset.i;if(i!==undefined){fl[+i]=!fl[+i];draw()}};draw();
+}else module.exports={run,B,BAD,own};
+</script>
+</body></html>
