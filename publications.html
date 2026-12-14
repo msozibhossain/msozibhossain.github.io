@@ -12,7 +12,7 @@
   <link rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/">
 
   <!-- Meta description for SEO -->
-  <meta name="description" content="Research publications of Md. Sozib Hossain - Lecturer, Department of CSE, RUET, Bangladesh.">
+  <meta name="description" content="Research publications of Md. Sozib Hossain - Assistant Professor, Department of CSE, RUET, Bangladesh.">
 
   <!-- Favicon -->
   <link rel="icon" type="image/ico" href="favicon.ico" />
@@ -172,6 +172,17 @@
   border-radius: 12px;
   margin-top: 0.5rem;
 }
+.pub-card .venue { margin-top: .4rem; color: #444; }
+.pub-card .doi { margin-top: .5rem; overflow-wrap: anywhere; font-size: .92rem; }
+.pub-card a { color: #145fac; }
+.pub-card a:hover { text-decoration: underline; }
+.profile-links { display: flex; justify-content: center; flex-wrap: wrap; gap: .75rem; margin: 1rem 0 2rem; }
+.profile-links a { background-color: #145fac; }
+.profile-links a:hover { background-color: #104981; }
+@media (max-width: 600px) {
+  .publications, .research-interests { padding: 1rem 0; }
+  .pub-card { padding: 1rem; overflow-wrap: anywhere; }
+}
     /* Footer */
     footer { background: #f8f9fa; border-top: 1px solid #ddd; padding: 20px; text-align: center; color: #555; margin-top: 3rem; }
 
@@ -208,7 +219,7 @@
         <span class="nav-name montserrat-semibold">Md. Sozib Hossain</span>
       </div>
       <div class="navbar-right">
-        <span class="last-updated" id="last-updated">Last updated on: Sep 04, 2025</span>
+        <span class="last-updated" id="last-updated">Last updated on: 14 December 2026</span>
       </div>
     </div>
   </nav>
@@ -219,8 +230,10 @@
   <h1>Research Interests</h1>
   <div class="interests-list">
     <span>Deep Learning</span>
-    <span>Digital Image Processing</span>
-    <span>Biomedical</span>
+    <span>Computer Vision</span>
+    <span>Image Processing</span>
+    <span>Medical Imaging</span>
+    <span>Natural Language Processing</span>
   </div>
 </section>
 
@@ -228,73 +241,66 @@
   <section class="publications">
     <h1>Publications</h1>
     
-    <div class="pub-card">
-      <h2>
-        <a href="https://drive.google.com/file/d/15lORGcz3sYLIYkHHasvKJkNUBuCHmdQv/view?usp=sharing" target="_blank" rel="noopener">
-          An Efficient 3D U-Net with Squeeze-and-Excitation Module for Lung Nodule Segmentation from CT Scans
-        </a>
-      </h2>
-      <p><strong>Authors:</strong> Md. Sozib Hossain, Md. Rabiul Islam</p>
-      <p><strong>Conference:</strong> 2025 28th International Conference on Computer and Information Technology (ICCIT).</p>
-      <span class="paper-badge">Accepted</span> <span class="paper-badge2">1 December 2025</span>
-    </div>
+    <article class="pub-card">
+      <h2><a href="https://ieeexplore.ieee.org/document/11429289" target="_blank" rel="noopener">MTS-Dialog-Bangla: A Dataset and Benchmark for Bangla Clinical Dialogue-to-Note Summarization</a></h2>
+      <p>Alifa Shanzidah Manarat, <strong>Md. Sozib Hossain</strong>, Kazi Ishrak, Ashrafun Zannat</p>
+      <p class="venue">5th International Conference on Electrical, Computer &amp; Telecommunication Engineering (ICECTE)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/icecte69292.2026.11429289" target="_blank" rel="noopener">DOI 10.1109/icecte69292.2026.11429289</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2026</span>
+    </article>
 
-    <div class="pub-card">
-      <h2>
-        <a href="https://drive.google.com/file/d/1XH5TfXuh_OmGPlsESGEwJIdfrMEhovSD/view?usp=sharing" target="_blank" rel="noopener">
-          A Novel Approach of Skin Lesions Segmentation using Hybrid Polar-Attention Transformer U-Net (PATU-Net) from Dermoscopic Images
-        </a>
-      </h2>
-      <p><strong>Authors:</strong> Taki Tamim, Md. Sozib Hossain</p>
-      <p><strong>Conference:</strong> 2025 28th International Conference on Computer and Information Technology (ICCIT).</p>
-      <span class="paper-badge">Accepted</span> <span class="paper-badge2">1 December 2025</span>
-    </div>
-    
-    <div class="pub-card">
-      <h2>
-        <a href="https://ieeexplore.ieee.org/document/11172085" target="_blank" rel="noopener">
-          Hyperparameter Tuned Lightweight CNN-SVM Hybrid Model for Efficient Multi-Class Lung Cancer Classification
-        </a>
-      </h2>
-      <p><strong>Authors:</strong> Md. Sozib Hossain, Md. Ali Hossain and Azmain Yakin Srizon</p>
-      <p><strong>Conference:</strong> IEEE International Conference on Quantum Photonics, Artificial Intelligence, and Networking (QPAIN), Rangpur, Bangladesh, 2025.</p>
-      <span class="paper-badge">Published</span> <span class="paper-badge2">29 September 2025</span>
-    </div>
+    <article class="pub-card">
+      <h2><a href="https://doi.org/10.1109/iccit68739.2025.11491281" target="_blank" rel="noopener">An Efficient 3D U-Net with Squeeze-and-Excitation Module for Lung Nodule Segmentation from CT Scans</a></h2>
+      <p><strong>Md. Sozib Hossain</strong>, Md. Rabiul Islam</p>
+      <p class="venue">28th International Conference on Computer and Information Technology (ICCIT)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/iccit68739.2025.11491281" target="_blank" rel="noopener">DOI 10.1109/iccit68739.2025.11491281</a> · <a href="https://drive.google.com/file/d/15lORGcz3sYLIYkHHasvKJkNUBuCHmdQv/view?usp=sharing" target="_blank" rel="noopener">Manuscript</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2025</span>
+    </article>
 
-    <div class="pub-card">
-      <h2>
-        <a href="https://ieeexplore.ieee.org/document/11171784" target="_blank" rel="noopener">
-          Patch-Based Lung Nodule Malignancy Classification using Vision Transformer with XAI Interpretation
-        </a>
-      </h2>
-      <p><strong>Authors:</strong> Md. Sozib Hossain, Md. Ali Hossain and Utsha Das</p>
-      <p><strong>Conference:</strong> IEEE International Conference on Quantum Photonics, Artificial Intelligence, and Networking (QPAIN), Rangpur, Bangladesh, 2025.</p>
-<span class="paper-badge">Published</span> <span class="paper-badge2">29 September 2025</span>
-    </div>
-<div class="pub-card">
-      <h2>
-        <a href="https://ieeexplore.ieee.org/document/11172155" target="_blank" rel="noopener">
-          A Low-Cost Model for Lung Nodule Classification from 3D CT Images using the Feature-Fused Orthogonal Views with Parallel 2D CNNs
-        </a>
-      </h2>
-      <p><strong>Authors:</strong> Md. Sozib Hossain, Md. Ali Hossain and Utsha Das</p>
-      <p><strong>Conference:</strong> IEEE International Conference on Quantum Photonics, Artificial Intelligence, and Networking (QPAIN), Rangpur, Bangladesh, 2025.</p>
-<span class="paper-badge">Published</span> <span class="paper-badge2">29 September 2025</span>
-    </div>
-<div class="pub-card">
-      <h2>
-        <a href="https://ieeexplore.ieee.org/abstract/document/10800244" target="_blank" rel="noopener">
-          Towards Early Dengue Diagnosis in Bangladesh: A Non-Invasive Prediction Model Based on Symptoms and Local Trends
-        </a>
-      </h2>
-      <p><strong>Authors:</strong> Md Khalid Syfullah, Md Santo Ali, Asfia Moon Oishy, Md Sozib Hossain</p>
-      <p><strong>Conference:</strong> IEEE International Conference on Power, Electrical, Electronics and Industrial Applications (PEEIACON), Rajshahi, Bangladesh, 2024.</p>
-    <span class="paper-badge">Published</span> <span class="paper-badge2">25 December 2024</span>
-    </div>
+    <article class="pub-card">
+      <h2><a href="https://doi.org/10.1109/iccit68739.2025.11491071" target="_blank" rel="noopener">A Novel Approach of Skin Lesions Segmentation Using Hybrid Polar-Attention Transformer U-Net (PATU-Net) from Dermoscopic Images</a></h2>
+      <p>Taki Tamim, <strong>Md. Sozib Hossain</strong></p>
+      <p class="venue">28th International Conference on Computer and Information Technology (ICCIT)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/iccit68739.2025.11491071" target="_blank" rel="noopener">DOI 10.1109/iccit68739.2025.11491071</a> · <a href="https://drive.google.com/file/d/1XH5TfXuh_OmGPlsESGEwJIdfrMEhovSD/view?usp=sharing" target="_blank" rel="noopener">Manuscript</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2025</span>
+    </article>
+
+    <article class="pub-card">
+      <h2><a href="https://ieeexplore.ieee.org/document/11172085" target="_blank" rel="noopener">Hyperparameter-Tuned Lightweight CNN-SVM Hybrid Model for Efficient Multi-Class Lung Cancer Classification</a></h2>
+      <p><strong>Md. Sozib Hossain</strong>, Md. Ali Hossain, Azmain Yakin Srizon</p>
+      <p class="venue">International Conference on Quantum Photonics, Artificial Intelligence, and Networking (QPAIN)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/qpain66474.2025.11172085" target="_blank" rel="noopener">DOI 10.1109/qpain66474.2025.11172085</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2025</span>
+    </article>
+
+    <article class="pub-card">
+      <h2><a href="https://ieeexplore.ieee.org/document/11171784" target="_blank" rel="noopener">Patch-Based Lung Nodule Malignancy Classification Using Vision Transformer with XAI Interpretation</a></h2>
+      <p><strong>Md. Sozib Hossain</strong>, Md. Ali Hossain, Utsha Das</p>
+      <p class="venue">International Conference on Quantum Photonics, Artificial Intelligence, and Networking (QPAIN)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/qpain66474.2025.11171784" target="_blank" rel="noopener">DOI 10.1109/qpain66474.2025.11171784</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2025</span>
+    </article>
+
+    <article class="pub-card">
+      <h2><a href="https://ieeexplore.ieee.org/document/11172155" target="_blank" rel="noopener">A Low-Cost Model for Lung Nodule Classification from 3D CT Images Using the Feature-Fused Orthogonal Views with Parallel 2D CNNs</a></h2>
+      <p><strong>Md. Sozib Hossain</strong>, Md. Ali Hossain, Utsha Das</p>
+      <p class="venue">International Conference on Quantum Photonics, Artificial Intelligence, and Networking (QPAIN)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/qpain66474.2025.11172155" target="_blank" rel="noopener">DOI 10.1109/qpain66474.2025.11172155</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2025</span>
+    </article>
+
+    <article class="pub-card">
+      <h2><a href="https://ieeexplore.ieee.org/document/10800244" target="_blank" rel="noopener">Towards Early Dengue Diagnosis in Bangladesh: A Non-Invasive Prediction Model Based on Symptoms and Local Trends</a></h2>
+      <p>Md. Khalid Syfullah, Md. Santo Ali, Asfia Moon Oishy, <strong>Md. Sozib Hossain</strong></p>
+      <p class="venue">IEEE International Conference on Power, Electrical, Electronics and Industrial Applications (PEEIACON)</p>
+      <p class="doi"><a href="https://doi.org/10.1109/peeiacon63629.2024.10800244" target="_blank" rel="noopener">DOI 10.1109/peeiacon63629.2024.10800244</a></p>
+      <span class="paper-badge">Published</span> <span class="paper-badge2">2024</span>
+    </article>
   </section>
-<div style="text-align: center; margin: 2rem 0;">
-  <a href="https://scholar.google.com/citations?hl=en&user=6tZx_AsAAAAJ" target="_blank" class="cv-button">Google Scholar Profile</a>
-</div>
+  <div class="profile-links">
+    <a href="https://scholar.google.com/citations?user=6tZx_AsAAAAJ&amp;hl=en" target="_blank" rel="noopener" class="cv-button">Google Scholar</a>
+    <a href="https://orcid.org/0009-0004-4410-6496" target="_blank" rel="noopener" class="cv-button">ORCID</a>
+  </div>
 </main>
 
 
@@ -311,17 +317,6 @@
 
   <script>
     document.getElementById('year').textContent = new Date().getFullYear();
-    fetch('last-updated.txt')
-  .then(r => r.text())
-  .then(t => {
-    document.getElementById('last-updated').textContent = t;
-  });
   </script>
 </body>
 </html>
-
-
-
-
-
-
