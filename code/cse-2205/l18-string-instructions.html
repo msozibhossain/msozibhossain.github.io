@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code: L18 String Instructions (CSE 2205)</title>
+<meta name="description" content="Code from CSE 2205 L18 String Instructions.">
+<link rel="canonical" href="https://msozibhossain.github.io/code/cse-2205/l18-string-instructions.html">
+<meta property="og:title" content="Code: L18 String Instructions (CSE 2205)">
+<meta property="og:description" content="Code from CSE 2205 L18 String Instructions.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://msozibhossain.github.io/code/cse-2205/l18-string-instructions.html">
+<meta property="og:image" content="https://msozibhossain.github.io/me.jpg">
+<meta name="theme-color" content="#0d2b33">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="../../index.html"><img src="../../me.jpg" alt="" width="46" height="46"><span><b>Md. Sozib Hossain</b><small>Assistant Professor · CSE, RUET</small></span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav"><span></span><span class="sr">Menu</span></button>
+<nav id="nav" aria-label="Pages"><a href="../../index.html">Courses</a><a href="../../students.html">Students</a><a href="../../tools.html" aria-current="page">Tools</a><a href="../../blog.html">Blogs</a></nav>
+</div></header>
+<main id="main">
+<section class="hero"><div class="wrap"><p class="kicker"><a href="../../courses/cse-2205.html#l18-string-instructions">CSE 2205 L18</a></p><h1>String Instructions</h1><p class="lead">5 code examples from this lecture's slides.</p></div></section>
+<div class="wrap block narrow"><article class="snippet" id="ex1"><div class="snip-head"><h2>The set-up in code</h2><span class="lang">asm</span></div>
+<p>The destination is always in ES<br>Forgetting line 3 is the classic error: DOS starts with ES at the PSP<br>Line 6 makes the direction certain</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l18-string-instructions-1.asm" download>Download</a></div>
+<pre><code>       MOV  AX,@DATA
+       MOV  DS,AX      ; source segment
+       MOV  ES,AX      ; destination segment
+       LEA  SI,SRC
+       LEA  DI,DST
+       CLD             ; move upward</code></pre></div></article><article class="snippet" id="ex2"><div class="snip-head"><h2>Try it in emu8086: copy and print</h2><span class="lang">asm</span></div>
+<p>Before <code>REP MOVSB</code>: SI = 0000h, DI = 0007h, CX = 0007h<br>After it: SI = 0007h, DI = 000Eh, CX = 0000h<br>The screen shows <b>MACHINE</b><br>Then replace CLD by STD and start at the last bytes, SI = 6 and DI = 13</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l18-string-instructions-2.asm" download>Download</a></div>
+<pre><code>.MODEL SMALL
+.STACK 100H
+.DATA
+SRC   DB &#x27;MACHINE&#x27;
+DST   DB 7 DUP (?),&#x27;$&#x27;
+.CODE
+MAIN  PROC
+      MOV  AX,@DATA
+      MOV  DS,AX
+      MOV  ES,AX
+      CLD
+      LEA  SI,SRC
+      LEA  DI,DST
+      MOV  CX,7
+      REP  MOVSB
+      LEA  DX,DST
+      MOV  AH,9
+      INT  21h        ; print the copy
+      MOV  AH,4Ch
+      INT  21h
+MAIN  ENDP
+      END  MAIN</code></pre></div></article><article class="snippet" id="ex3"><div class="snip-head"><h2>LODSB and STOSB: change a text in place</h2><span class="lang">asm</span></div>
+<p>Load a letter, change it, store it back<br>SI reads, DI writes: they move together<br>Only a to z are changed<br><code>Padma</code> becomes <code>PADMA</code><br>The byte 0 marks the end of the text</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l18-string-instructions-3.asm" download>Download</a></div>
+<pre><code>       LEA  SI,NAME1   ; &#x27;Padma&#x27;,0
+       MOV  DI,SI      ; write back in place
+       CLD
+NEXT:  LODSB           ; AL = next letter
+       CMP  AL,&#x27;a&#x27;
+       JB   KEEP
+       CMP  AL,&#x27;z&#x27;
+       JA   KEEP
+       SUB  AL,20h     ; to a capital
+KEEP:  STOSB           ; store it
+       OR   AL,AL      ; end mark 0?
+       JNE  NEXT</code></pre></div></article><article class="snippet" id="ex4"><div class="snip-head"><h2>Finding a letter with REPNE SCASB</h2><span class="lang">asm</span></div>
+<p>Compares S with R, A, J, S<br>Stops at the fourth byte: ZF = 1<br>CX = 8 − 4 = <b>4</b><br>DI is one past the match, so step back<br>Position = LEN − CX = <b>4</b>, counting from 1</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l18-string-instructions-4.asm" download>Download</a></div>
+<pre><code>TXT    DB &#x27;RAJSHAHI&#x27;
+LEN    EQU 8
+       LEA  DI,TXT     ; ES:DI = text
+       MOV  AL,&#x27;S&#x27;     ; look for S
+       MOV  CX,LEN
+       CLD
+       REPNE SCASB     ; until ZF = 1 or CX = 0
+       JNE  ABSENT     ; all 8 were different
+       DEC  DI         ; back to the match</code></pre></div></article><article class="snippet" id="ex5"><div class="snip-head"><h2>Is one word inside another?</h2><span class="lang">asm</span></div>
+<p>Slide PART along TEXT and compare at each place<br>There are 9 − 3 + 1 = <b>7</b> places<br>PER, ERM, RMI fail at once<br>The fourth place matches: BX = TEXT + 3<br>SI, DI and CX must be set again for every try</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l18-string-instructions-5.asm" download>Download</a></div>
+<pre><code>TEXT   DB &#x27;PERMITTED&#x27;    ; 9 letters
+PART   DB &#x27;MIT&#x27;          ; 3 letters
+       LEA  BX,TEXT      ; first place to try
+       MOV  DX,7         ; 9 - 3 + 1 places
+TRY:   LEA  SI,PART
+       MOV  DI,BX
+       MOV  CX,3
+       REPE CMPSB
+       JE   FOUND
+       INC  BX           ; one place further
+       DEC  DX
+       JNE  TRY
+       ; not found</code></pre></div></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div><b>Md. Sozib Hossain</b><p>Assistant Professor<br>Department of Computer Science &amp; Engineering<br>Rajshahi University of Engineering &amp; Technology</p></div>
+<div><p class="elsewhere"><a href="https://mdsozibhossain.com/" rel="me noopener">Research portfolio</a> · <a href="https://scholar.google.com/citations?user=6tZx_AsAAAAJ" rel="me noopener">Google Scholar</a> · <a href="https://github.com/msozibhossain" rel="me noopener">GitHub</a> · <a href="https://orcid.org/0009-0004-4410-6496" rel="me noopener">ORCID</a> · <a href="https://www.linkedin.com/in/mdsozibhossain/" rel="me noopener">LinkedIn</a> · <a href="https://www.kaggle.com/sozibhossain" rel="me noopener">Kaggle</a></p><p class="small">Slides and text: <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a>. The tools linked here belong to their makers. Updated 15 December 2026.</p></div>
+</div></footer>
+<script src="../../site.js" defer></script>
+</body>
+</html>

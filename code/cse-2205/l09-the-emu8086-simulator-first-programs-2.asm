@@ -1,0 +1,21 @@
+INCLUDE 'emu8086.inc'
+ORG 100h
+    PRINT 'First number: '
+    CALL SCAN_NUM
+    MOV SUM, CX
+    PUTC 13
+    PUTC 10
+    PRINT 'Second number: '
+    CALL SCAN_NUM
+    ADD SUM, CX
+    PUTC 13
+    PUTC 10
+    PRINT 'Sum: '
+    MOV AX, SUM
+    CALL PRINT_NUM
+    RET
+SUM DW ?
+DEFINE_SCAN_NUM
+DEFINE_PRINT_NUM
+DEFINE_PRINT_NUM_UNS
+END

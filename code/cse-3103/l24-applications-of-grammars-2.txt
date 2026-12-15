@@ -1,0 +1,6 @@
+<TICKET>
+  <ROUTE><FROM>Rajshahi</FROM><TO>Dhaka</TO></ROUTE>
+  <DATE>2026-12-16</DATE>
+  <SEAT>B3</SEAT>
+  <SEAT>B4</SEAT>
+</TICKET>

@@ -1,0 +1,17 @@
+.MODEL SMALL
+.STACK 100h
+.DATA
+TOTAL DW ?
+.CODE
+MAIN PROC
+    MOV AX, @DATA
+    MOV DS, AX
+    MOV AX, 5
+    ADD AX, 10
+    MOV BX, 3
+    SUB AX, BX
+    MOV TOTAL, AX
+    MOV AH, 4Ch
+    INT 21h
+MAIN ENDP
+    END MAIN

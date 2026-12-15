@@ -1,0 +1,13 @@
+.MODEL SMALL
+.STACK 100h
+.CODE
+MAIN PROC
+    MOV AX, 3000h
+    ADD AX, AX
+    ADD AX, AX
+    ADD AX, AX
+    ADD AX, AX
+    MOV AH, 4Ch
+    INT 21h
+MAIN ENDP
+    END MAIN

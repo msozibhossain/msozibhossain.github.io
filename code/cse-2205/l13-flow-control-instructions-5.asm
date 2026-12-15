@@ -1,0 +1,15 @@
+.MODEL SMALL
+.STACK 100h
+.CODE
+MAIN PROC
+    MOV CX, 10
+    MOV DL, '9'
+    MOV AH, 2
+TOP:
+    INT 21h
+    DEC DL
+    LOOP TOP
+    MOV AH, 4Ch
+    INT 21h
+MAIN ENDP
+    END MAIN

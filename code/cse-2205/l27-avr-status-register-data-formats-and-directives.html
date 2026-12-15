@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code: L27 AVR Status Register, Data Formats and Directives (CSE 2205)</title>
+<meta name="description" content="Code from CSE 2205 L27 AVR Status Register, Data Formats and Directives.">
+<link rel="canonical" href="https://msozibhossain.github.io/code/cse-2205/l27-avr-status-register-data-formats-and-directives.html">
+<meta property="og:title" content="Code: L27 AVR Status Register, Data Formats and Directives (CSE 2205)">
+<meta property="og:description" content="Code from CSE 2205 L27 AVR Status Register, Data Formats and Directives.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://msozibhossain.github.io/code/cse-2205/l27-avr-status-register-data-formats-and-directives.html">
+<meta property="og:image" content="https://msozibhossain.github.io/me.jpg">
+<meta name="theme-color" content="#0d2b33">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="../../index.html"><img src="../../me.jpg" alt="" width="46" height="46"><span><b>Md. Sozib Hossain</b><small>Assistant Professor · CSE, RUET</small></span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav"><span></span><span class="sr">Menu</span></button>
+<nav id="nav" aria-label="Pages"><a href="../../index.html">Courses</a><a href="../../students.html">Students</a><a href="../../tools.html" aria-current="page">Tools</a><a href="../../blog.html">Blogs</a></nav>
+</div></header>
+<main id="main">
+<section class="hero"><div class="wrap"><p class="kicker"><a href="../../courses/cse-2205.html#l27-avr-status-register-data-formats-and-directives">CSE 2205 L27</a></p><h1>AVR Status Register, Data Formats and Directives</h1><p class="lead">2 code examples from this lecture's slides.</p></div></section>
+<div class="wrap block narrow"><article class="snippet" id="ex1"><div class="snip-head"><h2>Directives at work</h2><span class="lang">asm</span></div>
+<p><code>.DSEG</code> starts at $0060, the first SRAM byte<br>	SUM is $0060<br>	BUF is $0061 to $006A<br><code>.CSEG</code> goes on with the program<br>	TEMP = 40 − 5 = 35 = $23<br>	SUM gets $23<br>Four instructions and 6 bytes of text: only these reach the Flash</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l27-avr-status-register-data-formats-and-directives-1.asm" download>Download</a></div>
+<pre><code>        .INCLUDE &quot;M32DEF.INC&quot;
+        .EQU  LIMIT = 40
+        .SET  STEP  = 5
+        .DEF  TEMP  = R16
+        .DSEG
+SUM:    .BYTE 1
+BUF:    .BYTE 10
+        .CSEG
+        .ORG  0
+        LDI   TEMP, LIMIT
+        SUBI  TEMP, STEP
+        STS   SUM, TEMP
+HERE:   RJMP  HERE
+MSG:    .DB   &quot;RUET&quot;, 0, 0</code></pre></div></article><article class="snippet" id="ex2"><div class="snip-head"><h2>Try it in the simulator: predict SREG</h2><span class="lang">asm</span></div>
+<p>Write down the flags before every step<br>After line 5: R16 = $00, H Z C are 1<br>After line 6: R16 = $FF, H S N C: <code>DEC</code> left H and C alone<br>After line 9: R18 = $99, H V N<br>After line 12: R20 = $DF, H S N C</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l27-avr-status-register-data-formats-and-directives-2.asm" download>Download</a></div>
+<pre><code>        .INCLUDE &quot;M32DEF.INC&quot;
+        .ORG  0
+        LDI   R16, $B7
+        LDI   R17, $49
+        ADD   R16, R17
+        DEC   R16
+        LDI   R18, $5C
+        LDI   R19, $3D
+        ADD   R18, R19
+        LDI   R20, $39
+        LDI   R21, $5A
+        SUB   R20, R21
+HERE:   JMP   HERE</code></pre></div></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div><b>Md. Sozib Hossain</b><p>Assistant Professor<br>Department of Computer Science &amp; Engineering<br>Rajshahi University of Engineering &amp; Technology</p></div>
+<div><p class="elsewhere"><a href="https://mdsozibhossain.com/" rel="me noopener">Research portfolio</a> · <a href="https://scholar.google.com/citations?user=6tZx_AsAAAAJ" rel="me noopener">Google Scholar</a> · <a href="https://github.com/msozibhossain" rel="me noopener">GitHub</a> · <a href="https://orcid.org/0009-0004-4410-6496" rel="me noopener">ORCID</a> · <a href="https://www.linkedin.com/in/mdsozibhossain/" rel="me noopener">LinkedIn</a> · <a href="https://www.kaggle.com/sozibhossain" rel="me noopener">Kaggle</a></p><p class="small">Slides and text: <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a>. The tools linked here belong to their makers. Updated 15 December 2026.</p></div>
+</div></footer>
+<script src="../../site.js" defer></script>
+</body>
+</html>

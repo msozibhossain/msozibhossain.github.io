@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code: L31 AVR Arithmetic, Logic, Compare, Rotate and Shift (CSE 2205)</title>
+<meta name="description" content="Code from CSE 2205 L31 AVR Arithmetic, Logic, Compare, Rotate and Shift.">
+<link rel="canonical" href="https://msozibhossain.github.io/code/cse-2205/l31-avr-arithmetic-logic-compare-rotate-and-shift.html">
+<meta property="og:title" content="Code: L31 AVR Arithmetic, Logic, Compare, Rotate and Shift (CSE 2205)">
+<meta property="og:description" content="Code from CSE 2205 L31 AVR Arithmetic, Logic, Compare, Rotate and Shift.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://msozibhossain.github.io/code/cse-2205/l31-avr-arithmetic-logic-compare-rotate-and-shift.html">
+<meta property="og:image" content="https://msozibhossain.github.io/me.jpg">
+<meta name="theme-color" content="#0d2b33">
+<link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" href="../../site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap bar">
+<a class="brand" href="../../index.html"><img src="../../me.jpg" alt="" width="46" height="46"><span><b>Md. Sozib Hossain</b><small>Assistant Professor · CSE, RUET</small></span></a>
+<button class="menu" type="button" aria-expanded="false" aria-controls="nav"><span></span><span class="sr">Menu</span></button>
+<nav id="nav" aria-label="Pages"><a href="../../index.html">Courses</a><a href="../../students.html">Students</a><a href="../../tools.html" aria-current="page">Tools</a><a href="../../blog.html">Blogs</a></nav>
+</div></header>
+<main id="main">
+<section class="hero"><div class="wrap"><p class="kicker"><a href="../../courses/cse-2205.html#l31-avr-arithmetic-logic-compare-rotate-and-shift">CSE 2205 L31</a></p><h1>AVR Arithmetic, Logic, Compare, Rotate and Shift</h1><p class="lead">4 code examples from this lecture's slides.</p></div></section>
+<div class="wrap block narrow"><article class="snippet" id="ex1"><div class="snip-head"><h2>Worked example: 16-bit sum</h2><span class="lang">asm</span></div>
+<p>$1FA0 + $0C75 (8096 + 3189)<br>	Low: $A0 + $75 = $115: R16 = $15, C = 1<br>	High: $1F + $0C + 1 = $2C, C = 0<br>	Sum: $2C15 = 11,285<br>Subtract the same way: <code>SUB</code> low, then <code>SBC</code> high<br>Nothing that changes C may stand between the two instructions</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l31-avr-arithmetic-logic-compare-rotate-and-shift-1.asm" download>Download</a></div>
+<pre><code>        LDI  R16, LOW(8096)   ; $A0
+        LDI  R17, HIGH(8096)  ; $1F
+        LDI  R18, LOW(3189)   ; $75
+        LDI  R19, HIGH(3189)  ; $0C
+        ADD  R16, R18
+        ADC  R17, R19
+; R17:R16 = $2C15</code></pre></div></article><article class="snippet" id="ex2"><div class="snip-head"><h2>Dividing by subtracting</h2><span class="lang">asm</span></div>
+<p>Subtract 100 until it no longer fits, then 10<br>Start: R16 = 187<br>	187 − 100 = 87: R20 = 1<br>	87 − 8 × 10 = 7: R21 = 8<br>	Rest: R16 = 7<br>Digits 1, 8, 7: add $30 to each for ASCII</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l31-avr-arithmetic-logic-compare-rotate-and-shift-2.asm" download>Download</a></div>
+<pre><code>        LDI  R16, 187
+        LDI  R20, 0      ; hundreds
+        LDI  R21, 0      ; tens
+HUND:   CPI  R16, 100
+        BRLO TENS        ; below 100
+        SUBI R16, 100
+        INC  R20
+        RJMP HUND
+TENS:   CPI  R16, 10
+        BRLO DONE        ; R16 = ones
+        SUBI R16, 10
+        INC  R21
+        RJMP TENS
+DONE:   RJMP DONE</code></pre></div></article><article class="snippet" id="ex3"><div class="snip-head"><h2>Compare: find the largest byte</h2><span class="lang">asm</span></div>
+<p><code>CP</code> subtracts, sets the flags and forgets the result<br>Data at $0100: $3A, $9C, $15, $7F, $88<br>Unsigned (<code>BRSH</code>): maximum $9C = 156<br>Signed: start R20 at $80 and use <code>BRGE</code>: maximum $7F, because $9C is −100<br><b>The bytes do not know their type: your branch decides</b></p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l31-avr-arithmetic-logic-compare-rotate-and-shift-3.asm" download>Download</a></div>
+<pre><code>        LDI  XL, $00
+        LDI  XH, $01     ; X = $0100
+        LDI  R18, 5      ; count
+        LDI  R20, 0      ; maximum
+NEXT:   LD   R16, X+
+        CP   R20, R16
+        BRSH SKIP        ; R20 &gt;= R16
+        MOV  R20, R16    ; new maximum
+SKIP:   DEC  R18
+        BRNE NEXT</code></pre></div></article><article class="snippet" id="ex4"><div class="snip-head"><h2>Try it in the simulator: one pin, eight bits</h2><span class="lang">asm</span></div>
+<p>==Serializing==: send a byte bit by bit through one pin<br><code>LSL</code> drops the next bit into C, the highest first<br><b>Watch</b> PORTC bit 3 in the I/O window<br><b>Expect</b> for $B2: 1 0 1 1 0 0 1 0<br>At the end R20 = 0 and R16 = 0</p><div class="codebox"><div class="tools-row"><button type="button" class="copy">Copy</button><a href="l31-avr-arithmetic-logic-compare-rotate-and-shift-4.asm" download>Download</a></div>
+<pre><code>        .INCLUDE &quot;M32DEF.INC&quot;
+        .ORG  0
+        SBI   DDRC, 3    ; PC3 = output
+        LDI   R20, $B2
+        LDI   R16, 8     ; 8 bits
+AGAIN:  LSL   R20
+        BRCS  ONE
+        CBI   PORTC, 3   ; send 0
+        RJMP  NEXT
+ONE:    SBI   PORTC, 3   ; send 1
+NEXT:   DEC   R16
+        BRNE  AGAIN
+HERE:   RJMP  HERE</code></pre></div></article></div>
+</main>
+<footer class="foot"><div class="wrap">
+<div><b>Md. Sozib Hossain</b><p>Assistant Professor<br>Department of Computer Science &amp; Engineering<br>Rajshahi University of Engineering &amp; Technology</p></div>
+<div><p class="elsewhere"><a href="https://mdsozibhossain.com/" rel="me noopener">Research portfolio</a> · <a href="https://scholar.google.com/citations?user=6tZx_AsAAAAJ" rel="me noopener">Google Scholar</a> · <a href="https://github.com/msozibhossain" rel="me noopener">GitHub</a> · <a href="https://orcid.org/0009-0004-4410-6496" rel="me noopener">ORCID</a> · <a href="https://www.linkedin.com/in/mdsozibhossain/" rel="me noopener">LinkedIn</a> · <a href="https://www.kaggle.com/sozibhossain" rel="me noopener">Kaggle</a></p><p class="small">Slides and text: <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="license">CC BY-SA 4.0</a>. The tools linked here belong to their makers. Updated 15 December 2026.</p></div>
+</div></footer>
+<script src="../../site.js" defer></script>
+</body>
+</html>
