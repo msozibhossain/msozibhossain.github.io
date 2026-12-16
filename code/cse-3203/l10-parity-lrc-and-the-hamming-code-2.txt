@@ -1,8 +1,0 @@
-position         1   2   3   4   5   6   7   8   9  10  11  12
-holds           c1  c2  d1  c4  d2  d3  d4  c8  d5  d6  d7  d8
-data 01010010            0       1   0   1       0   0   1   0
-c1 adds          x   .   x   .   x   .   x   .   x   .   x   .    c1 = 0+1+1+0+1 = 1
-c2 adds          .   x   x   .   .   x   x   .   .   x   x   .    c2 = 0+0+1+0+1 = 0
-c4 adds          .   .   .   x   x   x   x   .   .   .   .   x    c4 = 1+0+1+0 = 0
-c8 adds          .   .   .   .   .   .   .   x   x   x   x   x    c8 = 0+0+1+0 = 1
-sent             1   0   0   0   1   0   1   1   0   0   1   0

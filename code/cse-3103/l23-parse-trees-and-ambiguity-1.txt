@@ -1,7 +1,0 @@
-   E
- ⇒ E * E                 E → E * E
- ⇒ ( E ) * E             E → ( E )
- ⇒ ( E - E ) * E         E → E - E
- ⇒ ( id - E ) * E        E → id
- ⇒ ( id - id ) * E       E → id
- ⇒ ( id - id ) * id      E → id

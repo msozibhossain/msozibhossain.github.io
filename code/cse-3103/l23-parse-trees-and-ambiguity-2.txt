@@ -1,7 +1,0 @@
-LEFT FIRST                RIGHT FIRST
-   E                         E
- ⇒ E - E                   ⇒ E - E
- ⇒ E - E - E               ⇒ id - E
- ⇒ id - E - E              ⇒ id - E - E
- ⇒ id - id - E             ⇒ id - id - E
- ⇒ id - id - id            ⇒ id - id - id

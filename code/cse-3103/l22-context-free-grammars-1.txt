@@ -1,8 +1,0 @@
-LEFTMOST                                RIGHTMOST
-   E                                       E
- ⇒ E * E                E → E * E        ⇒ E * E                E → E * E
- ⇒ id * E               E → id           ⇒ E * ( E )            E → ( E )
- ⇒ id * ( E )           E → ( E )        ⇒ E * ( E + E )        E → E + E
- ⇒ id * ( E + E )       E → E + E        ⇒ E * ( E + id )       E → id
- ⇒ id * ( id + E )      E → id           ⇒ E * ( id + id )      E → id
- ⇒ id * ( id + id )     E → id           ⇒ id * ( id + id )     E → id
