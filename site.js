@@ -2,6 +2,15 @@
 // copying code, and showing a student's e-mail on a press (so it is not in the file for harvesters).
 'use strict';
 {
+// cards, lectures and bands rise into view as they scroll in, one after another
+document.documentElement.classList.add('js');
+const rise = [...document.querySelectorAll('.grid > li, .lectures > li, .group, .panel, .snippet, .empty, .prose')];
+if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), {rootMargin: '0px 0px -40px 0px'});
+  let k = 0;
+  rise.forEach(el => { if (el.getBoundingClientRect().top < innerHeight) return;        // already in sight: shown as it is
+    el.classList.add('reveal'); el.style.setProperty('--d', `${(k++ % 6) * 60}ms`); seen.observe(el); });
+}
 const bar = document.querySelector('.top'), menu = document.querySelector('.menu');
 if (menu) menu.addEventListener('click', () => { const open = bar.classList.toggle('open'); menu.setAttribute('aria-expanded', open); });
 
