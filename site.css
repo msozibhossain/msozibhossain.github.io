@@ -1,7 +1,7 @@
 /* The teaching site (made by MSH, msh/teachsite.py). One sheet, no web fonts: it opens at once on a phone in a classroom. */
 /* THEME: msh/teachsite.py puts the chosen theme's colours here (msh/reference/teachsite-themes.json) */
 :root {
-  --base: #1f3d2c; --base2: #2b4f3b; --base3: #3c6450; --base-deep: #16301f; --second: #c5d5c0; --card: #e2ebde; --tint: #d2dfcc; --line: #b5c8ae; --accent: #ff3d8f; --accent-soft: #ff8cbd; --ink: #15291d; --soft: #4a6152; --link: #c4135e; --mark: #c4135e; --markbg: #fde1ee; --on: #eef4ea; --on-soft: #b7cbb9; --glow: rgba(7, 20, 12, .35); --t0: #2e6b48; --t1: #c4135e; --t2: #3f7a62; --t3: #a3336f;
+  --base: #2e3640; --base2: #3a444f; --base3: #4c5763; --base-deep: #232a32; --second: #cfe3f1; --card: #e8f2f9; --tint: #d8e8f3; --line: #b7cfe0; --accent: #ffc90a; --accent-soft: #ffe07a; --ink: #1d2530; --soft: #4f5d6b; --link: #8a6500; --mark: #8a6500; --markbg: #fff3c4; --on: #eef3f8; --on-soft: #b4c0cc; --glow: rgba(10, 14, 20, .35); --t0: #3f6f95; --t1: #8a6500; --t2: #4b5a6a; --t3: #2f7bb0;
 }
 /* END THEME */
 :root {
