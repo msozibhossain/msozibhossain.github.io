@@ -1,7 +1,7 @@
 /* The teaching site (made by MSH, msh/teachsite.py). One sheet, no web fonts: it opens at once on a phone in a classroom. */
 /* THEME: msh/teachsite.py puts the chosen theme's colours here (msh/reference/teachsite-themes.json) */
 :root {
-  --base: #2e3640; --base2: #3a444f; --base3: #4c5763; --base-deep: #232a32; --second: #cfe3f1; --card: #e8f2f9; --tint: #d8e8f3; --line: #b7cfe0; --accent: #ffc90a; --accent-soft: #ffe07a; --ink: #1d2530; --soft: #4f5d6b; --link: #8a6500; --mark: #8a6500; --markbg: #fff3c4; --on: #eef3f8; --on-soft: #b4c0cc; --glow: rgba(10, 14, 20, .35); --t0: #3f6f95; --t1: #8a6500; --t2: #4b5a6a; --t3: #2f7bb0;
+  --base: #fafaf7; --base2: #f2f1ec; --base3: #e2e0d8; --base-deep: #1f1f22; --second: #fff7a8; --card: #ffffff; --tint: #f3eefc; --line: #e4e0ec; --accent: #a259ff; --accent-soft: #d4b6ff; --ink: #1f1f22; --soft: #5c5c66; --link: #7b2ff7; --mark: #7b2ff7; --markbg: #f0e6ff; --on: #1f1f22; --on-soft: #5c5c66; --glow: rgba(40, 30, 70, .14); --t0: #1f1f22; --t1: #7b2ff7; --t2: #5c5c66; --t3: #a259ff;
 }
 /* END THEME */
 :root {
@@ -206,3 +206,28 @@ nav a:hover::after { transform: scaleX(1); } nav a[aria-current]::after { displa
   .filters { flex-direction: column; align-items: stretch; } .find { width: 100%; }
 }
 @media print { .top, .find, .filters, .skip, .foot { display: none; } .hero { background: none; color: inherit; padding: 0; } .card, .lectures > li { break-inside: avoid; } }
+
+/* rules of this theme */
+/* a light theme: white page, charcoal text and tiles, lemon on charcoal, electric lavender accents */
+:root { color-scheme: light; --charcoal: #1f1f22; --lemon: #fff44f; }
+.top { background: rgba(250, 250, 247, .9); border-bottom-color: var(--line); }
+nav a { color: var(--on-soft); } nav a:hover { color: var(--charcoal); background: var(--tint); } nav a[aria-current] { background: var(--charcoal); color: var(--lemon); }
+.brand img { border-color: var(--accent); }
+.hero { background: radial-gradient(900px 340px at 88% -20%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 62%), linear-gradient(160deg, #ffffff 0%, var(--tint) 100%); color: var(--charcoal); border-bottom-color: var(--line); }
+.hero .lead, .crumb, .where, .home .stats li, .course-hero .stats li { color: var(--on-soft); } .hero a, .crumb a { color: var(--charcoal); }
+.kicker, .role { color: var(--link); } .home .stats .i, .course-hero .stats .i { color: var(--link); }
+.btn { color: var(--charcoal) !important; } .btn.ghost { color: var(--charcoal) !important; border-color: var(--charcoal); } .btn.ghost:hover { background: var(--charcoal); color: var(--lemon) !important; }
+.me img { border-color: #fff; }
+.badge, .ico, .no, .pill.pdf { background: var(--charcoal); color: var(--lemon); } .badge.thesis { background: var(--accent); color: var(--charcoal); }
+.pill.pdf:hover, .pill:hover { background: var(--accent); color: var(--charcoal); }
+.card, .lectures > li, .panel, .group, .find, .empty { border-color: var(--line); box-shadow: 0 1px 2px rgba(31, 31, 34, .05); }
+.chips button { background: #fff; border-color: var(--line); color: var(--charcoal); } .chips button span { color: var(--soft); }
+.chips button[aria-pressed="true"] { color: var(--charcoal); } .chips button[aria-pressed="true"] span { color: var(--charcoal); }
+.course-hero .art { --c: var(--charcoal); background: radial-gradient(100% 80% at 80% 10%, color-mix(in srgb, var(--accent) 25%, transparent), transparent 70%), #fff; border-color: var(--line); }
+.course-hero .art .fill { fill: color-mix(in srgb, var(--lemon) 70%, transparent); } .course-hero .art .alt { stroke: var(--accent); }
+.art { --c: var(--charcoal); } .art .fill { fill: color-mix(in srgb, var(--lemon) 75%, transparent); } .empty .art { --c: var(--soft); } .art .alt { stroke: var(--accent); }
+.person { background: #fffde8; }
+.codebox pre, pre { color: #f2f2ee; } .tools-row { background: #2b2b30; } .tools-row button, .tools-row a { color: #e9e9ef; border-color: #3d3d44; } .tools-row button:hover, .tools-row a:hover { background: #3d3d44; color: var(--lemon); }
+.prose pre { background: var(--charcoal); } .lang { color: var(--charcoal); }
+.foot { background: var(--charcoal); color: #c9c9d2; } .foot b { color: #fff; } .foot a { color: var(--lemon); } .foot .small { color: #a9a9b4; }
+@media (max-width: 760px) { nav { background: #fafaf7; border-bottom-color: var(--line); } }
