@@ -1,7 +1,7 @@
 /* The teaching site (made by MSH, msh/teachsite.py). One sheet, no web fonts: it opens at once on a phone in a classroom. */
 /* THEME: msh/teachsite.py puts the chosen theme's colours here (msh/reference/teachsite-themes.json) */
 :root {
-  --base: #fafaf7; --base2: #f2f1ec; --base3: #e2e0d8; --base-deep: #1f1f22; --second: #fff7a8; --card: #ffffff; --tint: #f3eefc; --line: #e4e0ec; --accent: #a259ff; --accent-soft: #d4b6ff; --ink: #1f1f22; --soft: #5c5c66; --link: #7b2ff7; --mark: #7b2ff7; --markbg: #f0e6ff; --on: #1f1f22; --on-soft: #5c5c66; --glow: rgba(40, 30, 70, .14); --t0: #1f1f22; --t1: #7b2ff7; --t2: #5c5c66; --t3: #a259ff;
+  --base: #fafaf7; --base2: #f2f1ec; --base3: #e2e0d8; --base-deep: #1f1f22; --second: #f3dfa0; --card: #ffffff; --tint: #f3eefc; --line: #e4e0ec; --accent: #a259ff; --accent-soft: #d4b6ff; --ink: #1f1f22; --soft: #5c5c66; --link: #7b2ff7; --mark: #7b2ff7; --markbg: #f0e6ff; --on: #1f1f22; --on-soft: #5c5c66; --glow: rgba(40, 30, 70, .14); --t0: #1f1f22; --t1: #7b2ff7; --t2: #5c5c66; --t3: #a259ff;
 }
 /* END THEME */
 :root {
@@ -208,8 +208,8 @@ nav a:hover::after { transform: scaleX(1); } nav a[aria-current]::after { displa
 @media print { .top, .find, .filters, .skip, .foot { display: none; } .hero { background: none; color: inherit; padding: 0; } .card, .lectures > li { break-inside: avoid; } }
 
 /* rules of this theme */
-/* a light theme: studio white 60%, charcoal black 15%, lemon 15%, electric lavender 10% */
-:root { color-scheme: light; --charcoal: #1f1f22; --lemon: #fff44f; }
+/* a light theme: studio white 60%, charcoal black 20%, gold 15% (--lemon), electric lavender 5% */
+:root { color-scheme: light; --charcoal: #1f1f22; --lemon: #e6b422; }
 /* charcoal: the bar and the foot, with lemon on them */
 .top { background: rgba(31, 31, 34, .96); border-bottom-color: var(--charcoal); color: #fff; }
 .brand b { color: #fff; } .brand small { color: var(--lemon); } .brand img { border-color: var(--lemon); }
@@ -230,10 +230,10 @@ nav a { color: #d6d6dc; } nav a:hover { color: #fff; background: rgba(255, 255, 
 /* charcoal tiles with lemon on them */
 .badge, .ico, .no, .pill.pdf { background: var(--charcoal); color: var(--lemon); } .badge.thesis { background: var(--lemon); color: var(--charcoal); }
 /* lemon: the course pictures (one colour: charcoal lines), the students */
-.art { --c: var(--charcoal); background: var(--lemon); } .card .art { border-bottom: 1px solid #e9dd2f; }
-.course-hero .art { --c: var(--charcoal); background: var(--lemon); border-color: #e9dd2f; }
+.art { --c: var(--charcoal); background: var(--lemon); } .card .art { border-bottom: 1px solid #cf9f17; }
+.course-hero .art { --c: var(--charcoal); background: var(--lemon); border-color: #cf9f17; }
 .empty .art { --c: var(--charcoal); background: none; opacity: .6; }
-.person { background: var(--lemon); border-color: #e9dd2f; } .person b { color: var(--charcoal); }
+.person { background: var(--lemon); border-color: #cf9f17; } .person b { color: var(--charcoal); }
 .post .cover { border-bottom: 4px solid var(--lemon); }
 /* white cards */
 .card, .lectures > li, .panel, .group, .find, .empty { border-color: var(--line); box-shadow: 0 1px 2px rgba(31, 31, 34, .05); }
@@ -242,16 +242,24 @@ nav a { color: #d6d6dc; } nav a:hover { color: #fff; background: rgba(255, 255, 
 /* the shares made real: a lavender panel slanting down the right of each title band, a charcoal band of numbers */
 .hero { position: relative; overflow: hidden; } .hero > .wrap { position: relative; z-index: 1; }
 @media (min-width: 900px) {
-  .hero::after { content: ""; position: absolute; top: 0; bottom: 0; right: -6%; width: 40%; background: var(--accent); transform: skewX(-14deg); transform-origin: top; z-index: 0; }
-  .course-hero::after { width: 40%; }
+  .hero::after { content: ""; position: absolute; top: 0; bottom: 0; right: 1%; width: 20%; background: var(--accent); transform: skewX(-14deg); transform-origin: top; z-index: 0; }
+  .course-hero::after { width: 20%; right: 3%; }
   .hero .lead { max-width: 56ch; }
 }
 .course-hero .art { box-shadow: 0 24px 60px rgba(31, 31, 34, .25); border: 0; }
 .home .stats { background: var(--charcoal); border: 0; border-radius: 20px; padding: 24px 30px; margin-top: 44px; margin-bottom: 30px; box-shadow: 0 18px 40px rgba(31, 31, 34, .18); }
 .home .stats li { color: #d6d6dc; } .home .stats b { color: var(--lemon); } .home .stats .i { color: var(--accent); }
-.foot { border-top-width: 6px; padding: 28px 0 32px; }
-.course .stats { margin: auto -22px -22px; padding: 14px 22px; background: var(--charcoal); border-top: 0; } .course .stats li { color: #d6d6dc; } .course .stats b { color: var(--lemon); } .course .stats .i { color: var(--accent); }
+.foot { border-top-width: 6px; padding: 52px 0 60px; }
+.course .stats { margin: auto -22px -22px; padding: 18px 22px; background: var(--charcoal); border-top: 0; } .course .stats li { color: #d6d6dc; } .course .stats b { color: var(--lemon); } .course .stats .i { color: var(--accent); }
 .head h2::after, .part::after { height: 4px; width: 64px; }
 .panel { padding-top: 0; overflow: hidden; } .panel h2 { margin: 0 -22px 14px; padding: 14px 22px; background: var(--lemon); border-left: 0; color: var(--charcoal); }
-@media (min-width: 900px) { .course-hero .art { width: 400px; } }
+@media (min-width: 900px) { .course-hero .art { width: 460px; } }
 .no { background: var(--lemon); color: var(--charcoal); }
+/* the course pictures: charcoal lines only, on gold */
+.art .fill { fill: none; } .art text { fill: var(--charcoal); } .art .dim { opacity: .45; }
+/* charcoal to 20%: the title band's lower edge and the course page's numbers */
+.hero { border-bottom: 16px solid var(--charcoal); }
+.course-hero .stats { display: inline-flex; background: var(--lemon); padding: 12px 20px; border-radius: 14px; } .course-hero .stats li, .course-hero .stats b, .course-hero .stats .i { color: var(--charcoal); }
+.home .stats .i { color: var(--lemon); } .course .stats .i { color: var(--lemon); }
+.kicker, .role { color: var(--charcoal); } .role { color: #6d4ad1; }
+.card .art { aspect-ratio: 9 / 4; }
