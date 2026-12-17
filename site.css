@@ -1,7 +1,7 @@
 /* The teaching site (made by MSH, msh/teachsite.py). One sheet, no web fonts: it opens at once on a phone in a classroom. */
 /* THEME: msh/teachsite.py puts the chosen theme's colours here (msh/reference/teachsite-themes.json) */
 :root {
-  --base: #fafaf7; --base2: #f2f1ec; --base3: #e2e0d8; --base-deep: #1f1f22; --second: #f3dfa0; --card: #ffffff; --tint: #f3eefc; --line: #e4e0ec; --accent: #a259ff; --accent-soft: #d4b6ff; --ink: #1f1f22; --soft: #5c5c66; --link: #7b2ff7; --mark: #7b2ff7; --markbg: #f0e6ff; --on: #1f1f22; --on-soft: #5c5c66; --glow: rgba(40, 30, 70, .14); --t0: #1f1f22; --t1: #7b2ff7; --t2: #5c5c66; --t3: #a259ff;
+  --base: #fafaf7; --base2: #fafaf7; --base3: #ffeb2a; --base-deep: #fafaf7; --second: #fafaf7; --card: #fafaf7; --tint: #fafaf7; --line: #ffeb2a; --accent: #a259ff; --accent-soft: #cfa9ff; --ink: #1f1f22; --soft: #1f1f22; --link: #a259ff; --mark: #a259ff; --markbg: #fafaf7; --on: #1f1f22; --on-soft: #1f1f22; --glow: rgba(162, 89, 255, .18); --t0: #1f1f22; --t1: #1f1f22; --t2: #1f1f22; --t3: #1f1f22;
 }
 /* END THEME */
 :root {
@@ -208,58 +208,58 @@ nav a:hover::after { transform: scaleX(1); } nav a[aria-current]::after { displa
 @media print { .top, .find, .filters, .skip, .foot { display: none; } .hero { background: none; color: inherit; padding: 0; } .card, .lectures > li { break-inside: avoid; } }
 
 /* rules of this theme */
-/* a light theme: studio white 60%, charcoal black 20%, gold 15% (--lemon), electric lavender 5% */
-:root { color-scheme: light; --charcoal: #1f1f22; --lemon: #e6b422; }
-/* charcoal: the bar and the foot, with lemon on them */
-.top { background: rgba(31, 31, 34, .96); border-bottom-color: var(--charcoal); color: #fff; }
-.brand b { color: #fff; } .brand small { color: var(--lemon); } .brand img { border-color: var(--lemon); }
-nav a { color: #d6d6dc; } nav a:hover { color: #fff; background: rgba(255, 255, 255, .08); } nav a[aria-current] { background: var(--lemon); color: var(--charcoal); }
-.menu { border-color: #44444b; } .menu span:first-child, .menu span:first-child::before, .menu span:first-child::after { background: var(--lemon); }
-.foot { background: var(--charcoal); color: #c9c9d2; } .foot b { color: #fff; } .foot a { color: var(--lemon); } .foot .small { color: #a9a9b4; }
-@media (max-width: 760px) { nav { background: var(--charcoal); border-bottom-color: #44444b; } }
-/* white: the title band, with the lavender glow */
-.hero { background: radial-gradient(900px 340px at 88% -20%, color-mix(in srgb, var(--accent) 26%, transparent) 0%, transparent 62%), linear-gradient(160deg, #ffffff 0%, #f6f2ff 100%); color: var(--charcoal); border-bottom-color: var(--line); }
-.hero .lead, .crumb, .where, .home .stats li, .course-hero .stats li { color: var(--on-soft); } .hero a, .crumb a { color: var(--charcoal); }
-.kicker, .role { color: var(--link); } .home .stats .i, .course-hero .stats .i { color: var(--link); }
-.me img { border-color: #fff; }
-/* lavender: what you press */
-.btn { color: var(--charcoal) !important; } .btn.ghost { color: var(--charcoal) !important; border-color: var(--charcoal); } .btn.ghost:hover { background: var(--charcoal); color: var(--lemon) !important; }
-.chips button { background: #fff; border-color: var(--line); color: var(--charcoal); } .chips button span { color: var(--soft); }
-.chips button[aria-pressed="true"], .chips button[aria-pressed="true"] span { color: var(--charcoal); }
-.pill.pdf:hover, .pill:hover { background: var(--accent); color: var(--charcoal); }
-/* charcoal tiles with lemon on them */
-.badge, .ico, .no, .pill.pdf { background: var(--charcoal); color: var(--lemon); } .badge.thesis { background: var(--lemon); color: var(--charcoal); }
-/* lemon: the course pictures (one colour: charcoal lines), the students */
-.art { --c: var(--charcoal); background: var(--lemon); } .card .art { border-bottom: 1px solid #cf9f17; }
-.course-hero .art { --c: var(--charcoal); background: var(--lemon); border-color: #cf9f17; }
-.empty .art { --c: var(--charcoal); background: none; opacity: .6; }
-.person { background: var(--lemon); border-color: #cf9f17; } .person b { color: var(--charcoal); }
-.post .cover { border-bottom: 4px solid var(--lemon); }
-/* white cards */
-.card, .lectures > li, .panel, .group, .find, .empty { border-color: var(--line); box-shadow: 0 1px 2px rgba(31, 31, 34, .05); }
-.codebox pre, pre { color: #f2f2ee; } .tools-row { background: #2b2b30; } .tools-row button, .tools-row a { color: #e9e9ef; border-color: #3d3d44; } .tools-row button:hover, .tools-row a:hover { background: #3d3d44; color: var(--lemon); }
-.prose pre { background: var(--charcoal); } .lang { color: var(--charcoal); }
-/* the shares made real: a lavender panel slanting down the right of each title band, a charcoal band of numbers */
-.hero { position: relative; overflow: hidden; } .hero > .wrap { position: relative; z-index: 1; }
-@media (min-width: 900px) {
-  .hero::after { content: ""; position: absolute; top: 0; bottom: 0; right: 1%; width: 20%; background: var(--accent); transform: skewX(-14deg); transform-origin: top; z-index: 0; }
-  .course-hero::after { width: 20%; right: 3%; }
-  .hero .lead { max-width: 56ch; }
-}
-.course-hero .art { box-shadow: 0 24px 60px rgba(31, 31, 34, .25); border: 0; }
-.home .stats { background: var(--charcoal); border: 0; border-radius: 20px; padding: 24px 30px; margin-top: 44px; margin-bottom: 30px; box-shadow: 0 18px 40px rgba(31, 31, 34, .18); }
-.home .stats li { color: #d6d6dc; } .home .stats b { color: var(--lemon); } .home .stats .i { color: var(--accent); }
-.foot { border-top-width: 6px; padding: 52px 0 60px; }
-.course .stats { margin: auto -22px -22px; padding: 18px 22px; background: var(--charcoal); border-top: 0; } .course .stats li { color: #d6d6dc; } .course .stats b { color: var(--lemon); } .course .stats .i { color: var(--accent); }
-.head h2::after, .part::after { height: 4px; width: 64px; }
-.panel { padding-top: 0; overflow: hidden; } .panel h2 { margin: 0 -22px 14px; padding: 14px 22px; background: var(--lemon); border-left: 0; color: var(--charcoal); }
-@media (min-width: 900px) { .course-hero .art { width: 460px; } }
-.no { background: var(--lemon); color: var(--charcoal); }
-/* the course pictures: charcoal lines only, on gold */
-.art .fill { fill: none; } .art text { fill: var(--charcoal); } .art .dim { opacity: .45; }
-/* charcoal to 20%: the title band's lower edge and the course page's numbers */
-.hero { border-bottom: 16px solid var(--charcoal); }
-.course-hero .stats { display: inline-flex; background: var(--lemon); padding: 12px 20px; border-radius: 14px; } .course-hero .stats li, .course-hero .stats b, .course-hero .stats .i { color: var(--charcoal); }
-.home .stats .i { color: var(--lemon); } .course .stats .i { color: var(--lemon); }
-.kicker, .role { color: var(--charcoal); } .role { color: #6d4ad1; }
-.card .art { aspect-ratio: 9 / 4; }
+/* simple: studio white behind everything, charcoal text and icons, thin #ffeb2a lines, electric lavender for what responds */
+:root { color-scheme: light; --studio: #fafaf7; --charcoal: #1f1f22; --yellow: #ffeb2a; --lav: #a259ff; }
+body { background: var(--studio); color: var(--charcoal); }
+a { color: var(--lav); } a:hover { color: var(--lav); }
+:focus-visible { outline-color: var(--lav); }
+/* the bar and the foot: white, a thin yellow line */
+.top { background: var(--studio); backdrop-filter: none; color: var(--charcoal); border-bottom: 1px solid var(--yellow); }
+.brand b, .brand small { color: var(--charcoal); } .brand img { border: 1px solid var(--yellow); }
+nav a { color: var(--charcoal); background: none; } nav a:hover { color: var(--lav); background: none; }
+nav a[aria-current] { color: var(--lav); background: none; box-shadow: inset 0 0 0 1px var(--yellow); } nav a::after { background: var(--lav); }
+.menu { border-color: var(--yellow); } .menu span:first-child, .menu span:first-child::before, .menu span:first-child::after { background: var(--charcoal); }
+.foot { background: var(--studio); color: var(--charcoal); border-top: 1px solid var(--yellow); } .foot b, .foot .small { color: var(--charcoal); }
+.foot a { color: var(--charcoal); background-image: linear-gradient(var(--lav), var(--lav)); } .foot a:hover { color: var(--lav); }
+@media (max-width: 760px) { nav { background: var(--studio); border-bottom: 1px solid var(--yellow); } }
+/* the title band: white, charcoal words, the highlight in lavender */
+.hero { background: var(--studio); color: var(--charcoal); border-bottom: 1px solid var(--yellow); animation: none; }
+.hero .lead, .crumb, .crumb a, .hero a, .where, .home .stats li, .course-hero .stats li, .stats li, .stats b { color: var(--charcoal); }
+.kicker, .role { color: var(--lav); } .stats .i { color: var(--charcoal); }
+.home .stats { border-top: 1px solid var(--yellow); }
+.me img { border: 1px solid var(--yellow); box-shadow: none; } .me img:hover { box-shadow: 0 0 0 4px var(--lav); }
+/* buttons: lavender */
+.btn { background: var(--lav); color: var(--charcoal) !important; } .btn:hover { background: #8f3ffd; box-shadow: 0 10px 24px rgba(162, 89, 255, .3); }
+.btn.ghost { background: var(--studio); color: var(--charcoal) !important; border: 1px solid var(--yellow); } .btn.ghost:hover { background: var(--studio); color: var(--lav) !important; border-color: var(--lav); }
+.chips button { background: var(--studio); color: var(--charcoal); border: 1px solid var(--yellow); } .chips button span { color: var(--charcoal); }
+.chips button:hover { border-color: var(--lav); color: var(--lav); } .chips button[aria-pressed="true"] { background: var(--lav); border-color: var(--lav); color: var(--charcoal); } .chips button[aria-pressed="true"] span { color: var(--charcoal); }
+/* every card: white with a thin yellow border; lavender when you point at it */
+.card, .lectures > li, .panel, .group, .find, .empty, .person, .snippet .codebox, .acts a, .mail { background: var(--studio); color: var(--charcoal); border: 1px solid var(--yellow); box-shadow: none; }
+.card:hover, .lectures > li:hover, .panel:hover, .group:hover, .person:hover { border-color: var(--lav); box-shadow: 0 12px 30px rgba(162, 89, 255, .16); }
+.lectures > li:hover { box-shadow: -4px 0 0 var(--lav), 0 12px 30px rgba(162, 89, 255, .16); }
+.card::before { background: var(--lav); } .card:hover h3 { color: var(--lav); } .card p, .card small, .read, .small, summary, figcaption, .none, .empty p { color: var(--charcoal); }
+.find:focus-within { border-color: var(--lav); box-shadow: 0 0 0 3px rgba(162, 89, 255, .2); } .find input { color: var(--charcoal); }
+/* the course pictures: charcoal lines only, on white */
+.art { --c: var(--charcoal); background: var(--studio); } .card .art { border-bottom: 1px solid var(--yellow); }
+.art .fill { fill: none; } .art .alt { stroke: var(--charcoal); } .art text { fill: var(--charcoal); } .art .dim { opacity: .4; }
+.course-hero .art { --c: var(--charcoal); background: var(--studio); border: 1px solid var(--yellow); }
+.empty .art { --c: var(--charcoal); background: none; }
+/* labels, tiles, the lecture numbers: white with a yellow outline, charcoal inside */
+.badge, .ico, .no, .pill, .pill.pdf, .lang { background: var(--studio); color: var(--charcoal); border: 1px solid var(--yellow); }
+.badge.thesis { color: var(--lav); } .card:hover .ico, .lectures > li:hover .no { color: var(--lav); border-color: var(--lav); }
+.pill:hover, .pill.pdf:hover { background: var(--lav); color: var(--charcoal); border-color: var(--lav); }
+.course .stats { border-top: 1px solid var(--yellow); }
+.part::after, .head h2::after { background: var(--yellow); height: 2px; }
+.panel h2 { border-left: 3px solid var(--yellow); background: none; } .cos b { color: var(--lav); }
+/* people */
+.person img, .ph { border: 1px solid var(--yellow); } .ph { background: var(--studio); color: var(--charcoal); } .person:hover img, .person:hover .ph { box-shadow: 0 0 0 3px var(--lav); }
+.acts a:hover, .mail:hover { background: var(--lav); color: var(--charcoal); border-color: var(--lav); }
+/* code and posts */
+.tools-row { background: var(--studio); border-bottom: 1px solid var(--yellow); } .tools-row button, .tools-row a { color: var(--charcoal); border: 1px solid var(--yellow); background: var(--studio); }
+.tools-row button:hover, .tools-row a:hover { background: var(--lav); color: var(--charcoal); border-color: var(--lav); }
+pre, .codebox pre { color: var(--charcoal); } .prose { background: var(--studio); color: var(--charcoal); border: 1px solid var(--yellow); box-shadow: none; }
+.prose pre { background: var(--studio); border: 1px solid var(--yellow); } .prose code { background: none; border: 1px solid var(--yellow); }
+.prose th, .prose td { border-color: var(--yellow); } .prose th { background: var(--studio); } .prose hr { background: var(--yellow); }
+.prose mark { background: none; color: var(--lav); } blockquote { border-left-color: var(--yellow); color: var(--charcoal); }
+.prose .callout { background: var(--studio); border: 1px solid var(--yellow); border-left: 4px solid var(--lav); }
+.post .cover, .lead-img img { border: 1px solid var(--yellow); }
